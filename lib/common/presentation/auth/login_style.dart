@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The sign-in and sign-up screens' own look: a mint page, white fields and a teal button,
 /// with darker equivalents in dark mode. Text uses the system font: San

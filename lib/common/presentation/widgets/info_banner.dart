@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class InfoBanner extends StatelessWidget {
   const InfoBanner({super.key, required this.text, required this.color, this.action});

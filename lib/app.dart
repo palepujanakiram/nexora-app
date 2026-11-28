@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'common/di/injector.dart';
 import 'common/domain/entities/app_settings.dart';

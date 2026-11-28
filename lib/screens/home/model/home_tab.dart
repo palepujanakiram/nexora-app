@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum HomeTab {
   feed('Signals', Icons.show_chart_outlined, Icons.show_chart),
