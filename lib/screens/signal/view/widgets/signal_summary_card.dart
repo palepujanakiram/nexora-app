@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../common/presentation/widgets/info_banner.dart';
 import '../../model/signal_state.dart';
