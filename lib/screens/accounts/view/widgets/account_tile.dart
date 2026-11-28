@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../common/domain/entities/broker_account.dart';
 import '../../../../common/presentation/widgets/account_badges.dart';
