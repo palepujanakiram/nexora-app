@@ -66,6 +66,20 @@ class _FeedBody extends StatelessWidget {
             const SizedBox(height: 4),
             Text('Updated ${DateFormat('HH:mm:ss').format(state.lastUpdated!)}', style: theme.textTheme.bodySmall),
           ],
+          const SizedBox(height: 16),
+          _FilterRow(
+            title: 'Index',
+            choices: [(null, 'All'), for (final s in state.symbols) (s, s)],
+            selected: state.symbol,
+            onSelected: vm.selectSymbol,
+          ),
+          const SizedBox(height: 8),
+          _FilterRow(
+            title: 'Option',
+            choices: const [(null, 'All'), (OptionSide.ce, 'CE · Call'), (OptionSide.pe, 'PE · Put')],
+            selected: state.side,
+            onSelected: vm.selectSide,
+          ),
           if (state.error != null) ...[
             const SizedBox(height: 12),
             InfoBanner(
@@ -75,9 +89,9 @@ class _FeedBody extends StatelessWidget {
             ),
           ],
           if (!state.loading && state.isEmpty && state.error == null)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 32),
-              child: Center(child: Text('No active NIFTY/SENSEX signals right now.')),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 32),
+              child: Center(child: Text('No active ${state.selectionLabel} signals right now.')),
             ),
           for (final symbol in symbols) ..._symbolSection(symbol),
           if (state.inactiveCount > 0) ...[
@@ -119,5 +133,39 @@ class _FeedBody extends StatelessWidget {
       if (rtf.pending != null) EpsTradeCard(label: label, trade: rtf.pending!, price: symbol.price, pending: true),
       for (final h in rtf.history) EpsTradeCard(label: label, trade: h),
     ];
+  }
+}
+
+/// One step of the filter: a title, then one chip per choice, a single one selected.
+class _FilterRow<T> extends StatelessWidget {
+  const _FilterRow({required this.title, required this.choices, required this.selected, required this.onSelected});
+
+  final String title;
+  final List<(T?, String)> choices;
+  final T? selected;
+  final ValueChanged<T?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        SizedBox(width: 64, child: Text(title, style: theme.textTheme.labelLarge)),
+        Expanded(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final (value, label) in choices)
+                ChoiceChip(
+                  label: Text(label),
+                  selected: value == selected,
+                  onSelected: (_) => onSelected(value),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }

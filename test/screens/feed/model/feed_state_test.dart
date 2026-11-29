@@ -76,13 +76,63 @@ void main() {
     expect(none.inactiveCount, 0);
   });
 
-  test('copyWith keeps fields it is not given, and clearError drops the error', () {
-    const state = FeedState(loading: false, error: 'offline');
+  test('copyWith keeps fields it is not given, including the selection, and clearError drops the error', () {
+    const state = FeedState(loading: false, error: 'offline', symbol: 'NIFTY', side: OptionSide.ce);
     final kept = state.copyWith(loading: true);
     expect(kept.error, 'offline');
     expect(kept.loading, isTrue);
+    expect(kept.symbol, 'NIFTY');
+    expect(kept.side, OptionSide.ce);
 
     final cleared = state.copyWith(clearError: true);
     expect(cleared.error, isNull);
+  });
+
+  group('selection', () {
+    EpsTrade trade(String side) => EpsTrade(
+          id: side,
+          rule: EpsRule.ep,
+          side: side,
+          entry: 100,
+          stop: 90,
+          initialStop: 90,
+          riskPoints: 10,
+          targets: const [],
+          status: 'active',
+          open: true,
+        );
+    final feed = EpsFeed(symbols: [
+      EpsSymbolSignals(symbol: 'NIFTY', ruleTimeframes: [
+        EpsRuleTimeframe(rule: EpsRule.ep, timeframe: '30m', live: trade('BUY CE')),
+        EpsRuleTimeframe(rule: EpsRule.ep, timeframe: '15m', live: trade('BUY PE')),
+      ]),
+      EpsSymbolSignals(symbol: 'BANKNIFTY', ruleTimeframes: [
+        EpsRuleTimeframe(rule: EpsRule.ep, timeframe: '30m', live: trade('BUY PE')),
+      ]),
+    ]);
+
+    test('offers NIFTY and SENSEX always, then any other symbol in the feed', () {
+      expect(const FeedState().symbols, ['NIFTY', 'SENSEX']);
+      expect(FeedState(feed: feed).symbols, ['NIFTY', 'SENSEX', 'BANKNIFTY']);
+    });
+
+    test('filters the active trades and names the selection', () {
+      final all = FeedState(feed: feed);
+      expect(all.activeSymbols.map((s) => s.symbol), ['NIFTY', 'BANKNIFTY']);
+      expect(all.selectionLabel, 'NIFTY/SENSEX');
+
+      final niftyPe = all.select(symbol: 'NIFTY', side: OptionSide.pe);
+      expect(niftyPe.activeSymbols.single.ruleTimeframes.single.timeframe, '15m');
+      expect(niftyPe.selectionLabel, 'NIFTY PE');
+      expect(niftyPe.feed, same(feed));
+
+      final pe = all.select(symbol: null, side: OptionSide.pe);
+      expect(pe.activeSymbols.map((s) => s.symbol), ['NIFTY', 'BANKNIFTY']);
+      expect(pe.selectionLabel, 'PE');
+
+      final sensex = all.select(symbol: 'SENSEX', side: null);
+      expect(sensex.isEmpty, isTrue);
+      expect(sensex.selectionLabel, 'SENSEX');
+    });
   });
 }

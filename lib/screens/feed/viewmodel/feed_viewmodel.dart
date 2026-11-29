@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../common/domain/entities/eps_signal.dart';
 import '../model/feed_state.dart';
 import '../usecase/load_signals_feed_usecase.dart';
 
@@ -28,12 +29,18 @@ class FeedViewModel extends ChangeNotifier {
     try {
       final feed = await _load();
       if (_disposed) return;
-      _setState(FeedState(loading: false, feed: feed, lastUpdated: DateTime.now(), error: null));
+      _setState(_state.copyWith(loading: false, feed: feed, lastUpdated: DateTime.now(), clearError: true));
     } catch (e) {
       if (_disposed) return;
       _setState(_state.copyWith(loading: false, error: '$e'));
     }
   }
+
+  /// Shows one index, or every index when [symbol] is null. Keeps the side.
+  void selectSymbol(String? symbol) => _setState(_state.select(symbol: symbol, side: _state.side));
+
+  /// Shows only calls or puts, or both when [side] is null. Keeps the index.
+  void selectSide(OptionSide? side) => _setState(_state.select(symbol: _state.symbol, side: side));
 
   void _setState(FeedState next) {
     _state = next;

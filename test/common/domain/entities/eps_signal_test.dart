@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexora_app/common/domain/entities/eps_signal.dart';
 
-EpsTrade _trade({bool open = true, String status = 'active', String id = 't1'}) => EpsTrade(
+EpsTrade _trade({bool open = true, String status = 'active', String id = 't1', String side = 'BUY CE'}) => EpsTrade(
       id: id,
       rule: EpsRule.ep,
-      side: 'BUY CE',
+      side: side,
       entry: 100,
       stop: 90,
       initialStop: 90,
@@ -143,5 +143,62 @@ void main() {
     expect(feed.inactiveCount, 3);
     expect(const EpsFeed().inactive.symbols, isEmpty);
     expect(const EpsFeed().inactiveCount, 0);
+  });
+
+  test('optionSide reads CE or PE from the side, in any case', () {
+    expect(_trade(side: 'BUY CE').optionSide, OptionSide.ce);
+    expect(_trade(side: 'BUY PE').optionSide, OptionSide.pe);
+    expect(_trade(side: 'buy pe').optionSide, OptionSide.pe);
+  });
+
+  group('EpsFeed.where', () {
+    final feed = EpsFeed(symbols: [
+      EpsSymbolSignals(symbol: 'NIFTY', price: 24000, ruleTimeframes: [
+        EpsRuleTimeframe(
+          rule: EpsRule.ep,
+          timeframe: '30m',
+          bias: 'BULLISH',
+          levels: const EpsLevels({'r1': 1}),
+          emas: const EpsLevels({'fast': 2}),
+          live: _trade(id: 'live-ce'),
+          pending: _trade(id: 'pend-pe', side: 'BUY PE'),
+          history: [_trade(id: 'old-pe', side: 'BUY PE', open: false), _trade(id: 'old-ce', open: false)],
+        ),
+        EpsRuleTimeframe(rule: EpsRule.ew, timeframe: '5m', live: _trade(id: 'ew-ce')),
+      ]),
+      EpsSymbolSignals(symbol: 'SENSEX', ruleTimeframes: [
+        EpsRuleTimeframe(rule: EpsRule.ep, timeframe: '15m', live: _trade(id: 's-pe', side: 'BUY PE')),
+      ]),
+    ]);
+
+    test('no filters keeps everything', () {
+      final all = feed.where();
+      expect(all.symbols.map((s) => s.symbol), ['NIFTY', 'SENSEX']);
+      expect(all.symbols.first.ruleTimeframes.first.history, hasLength(2));
+    });
+
+    test('a symbol keeps only that index', () {
+      final sensex = feed.where(symbol: 'SENSEX');
+      expect(sensex.symbols.single.symbol, 'SENSEX');
+      expect(feed.where(symbol: 'BANKNIFTY').symbols, isEmpty);
+    });
+
+    test('a side keeps only those trades, and drops timeframes and symbols left empty', () {
+      final pe = feed.where(side: OptionSide.pe);
+      final nifty = pe.symbols.first;
+      expect(nifty.price, 24000);
+      final ep30 = nifty.ruleTimeframes.single;
+      expect(ep30.live, isNull);
+      expect(ep30.pending?.id, 'pend-pe');
+      expect(ep30.history.single.id, 'old-pe');
+      expect(ep30.bias, 'BULLISH');
+      expect(ep30.levels?.values, {'r1': 1});
+      expect(ep30.emas?.values, {'fast': 2});
+      expect(pe.symbols.last.symbol, 'SENSEX');
+
+      final niftyCe = feed.where(symbol: 'NIFTY', side: OptionSide.ce);
+      expect(niftyCe.symbols.single.ruleTimeframes.map((r) => r.timeframe), ['30m', '5m']);
+      expect(feed.where(symbol: 'SENSEX', side: OptionSide.ce).symbols, isEmpty);
+    });
   });
 }
