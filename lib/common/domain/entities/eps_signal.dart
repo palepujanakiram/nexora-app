@@ -98,6 +98,9 @@ class EpsTrade {
 
   /// EW only: how well the Elliott count fits the chart, 0-100.
   final int? fitPercent;
+
+  /// Still running and not stopped out.
+  bool get isActive => open && status.toLowerCase() != 'stopped';
 }
 
 /// Pivot levels or EMAs for one symbol/timeframe/rule. The API's exact key
@@ -164,4 +167,62 @@ class EpsFeed {
 
   bool get isEmpty =>
       symbols.every((s) => s.ruleTimeframes.every((r) => r.live == null && r.pending == null && r.history.isEmpty));
+
+  /// Only the live trades that are [EpsTrade.isActive]. Pending setups and
+  /// history are dropped, and so are timeframes and symbols left with none.
+  EpsFeed get active => EpsFeed(symbols: [
+        for (final s in symbols)
+          if (s.ruleTimeframes.any(_hasActive))
+            EpsSymbolSignals(
+              symbol: s.symbol,
+              price: s.price,
+              ruleTimeframes: [
+                for (final r in s.ruleTimeframes)
+                  if (_hasActive(r))
+                    EpsRuleTimeframe(
+                      rule: r.rule,
+                      timeframe: r.timeframe,
+                      bias: r.bias,
+                      levels: r.levels,
+                      emas: r.emas,
+                      live: r.live,
+                    ),
+              ],
+            ),
+      ]);
+
+  /// Everything [active] leaves out: a live trade that is not active, pending
+  /// setups and history. Timeframes and symbols with none of these are dropped.
+  EpsFeed get inactive => EpsFeed(symbols: [
+        for (final s in symbols)
+          if (s.ruleTimeframes.any(_hasInactive))
+            EpsSymbolSignals(
+              symbol: s.symbol,
+              price: s.price,
+              ruleTimeframes: [
+                for (final r in s.ruleTimeframes)
+                  if (_hasInactive(r))
+                    EpsRuleTimeframe(
+                      rule: r.rule,
+                      timeframe: r.timeframe,
+                      bias: r.bias,
+                      levels: r.levels,
+                      emas: r.emas,
+                      live: _hasActive(r) ? null : r.live,
+                      pending: r.pending,
+                      history: r.history,
+                    ),
+              ],
+            ),
+      ]);
+
+  /// How many trades [inactive] holds.
+  int get inactiveCount => inactive.symbols
+      .expand((s) => s.ruleTimeframes)
+      .fold(0, (n, r) => n + (r.live == null ? 0 : 1) + (r.pending == null ? 0 : 1) + r.history.length);
+
+  static bool _hasActive(EpsRuleTimeframe r) => r.live?.isActive ?? false;
+
+  static bool _hasInactive(EpsRuleTimeframe r) =>
+      (r.live != null && !r.live!.isActive) || r.pending != null || r.history.isNotEmpty;
 }

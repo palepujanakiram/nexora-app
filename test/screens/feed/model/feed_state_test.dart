@@ -39,6 +39,41 @@ void main() {
       ]),
     );
     expect(withData.isEmpty, isFalse);
+    expect(withData.activeSymbols.single.symbol, 'NIFTY');
+  });
+
+  test('a feed with only stopped trades counts as empty', () {
+    const stoppedOnly = FeedState(
+      loading: false,
+      feed: EpsFeed(symbols: [
+        EpsSymbolSignals(symbol: 'NIFTY', ruleTimeframes: [
+          EpsRuleTimeframe(
+            rule: EpsRule.ep,
+            timeframe: '30m',
+            live: EpsTrade(
+              id: 't1',
+              rule: EpsRule.ep,
+              side: 'BUY CE',
+              entry: 100,
+              stop: 90,
+              initialStop: 90,
+              riskPoints: 10,
+              targets: [],
+              status: 'stopped',
+              open: true,
+            ),
+          ),
+        ]),
+      ]),
+    );
+    expect(stoppedOnly.activeSymbols, isEmpty);
+    expect(stoppedOnly.isEmpty, isTrue);
+    expect(stoppedOnly.inactiveSymbols.single.symbol, 'NIFTY');
+    expect(stoppedOnly.inactiveCount, 1);
+
+    const none = FeedState();
+    expect(none.inactiveSymbols, isEmpty);
+    expect(none.inactiveCount, 0);
   });
 
   test('copyWith keeps fields it is not given, and clearError drops the error', () {

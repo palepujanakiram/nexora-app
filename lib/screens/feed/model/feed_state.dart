@@ -10,7 +10,15 @@ class FeedState {
   final String? error;
   final DateTime? lastUpdated;
 
-  bool get isEmpty => feed == null || feed!.isEmpty;
+  /// What the feed shows: active trades only.
+  List<EpsSymbolSignals> get activeSymbols => feed?.active.symbols ?? const [];
+
+  /// Pending, stopped and finished trades, shown collapsed under the active ones.
+  List<EpsSymbolSignals> get inactiveSymbols => feed?.inactive.symbols ?? const [];
+
+  int get inactiveCount => feed?.inactiveCount ?? 0;
+
+  bool get isEmpty => activeSymbols.isEmpty;
 
   FeedState copyWith({bool? loading, EpsFeed? feed, String? error, DateTime? lastUpdated, bool clearError = false}) =>
       FeedState(

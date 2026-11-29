@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexora_app/common/domain/entities/eps_signal.dart';
 
-EpsTrade _trade({bool open = true}) => EpsTrade(
-      id: 't1',
+EpsTrade _trade({bool open = true, String status = 'active', String id = 't1'}) => EpsTrade(
+      id: id,
       rule: EpsRule.ep,
       side: 'BUY CE',
       entry: 100,
@@ -10,7 +10,7 @@ EpsTrade _trade({bool open = true}) => EpsTrade(
       initialStop: 90,
       riskPoints: 10,
       targets: const [],
-      status: 'active',
+      status: status,
       open: open,
     );
 
@@ -57,5 +57,91 @@ void main() {
       ]);
       expect(withHistory.isEmpty, isFalse);
     });
+  });
+
+  test('EpsTrade.isActive needs an open trade that is not stopped', () {
+    expect(_trade().isActive, isTrue);
+    expect(_trade(status: 't1').isActive, isTrue);
+    expect(_trade(status: 'lock').isActive, isTrue);
+    expect(_trade(status: 'stopped').isActive, isFalse);
+    expect(_trade(status: 'Stopped').isActive, isFalse);
+    expect(_trade(open: false).isActive, isFalse);
+  });
+
+  test('EpsFeed.active keeps only active live trades and the symbols and timeframes that have one', () {
+    const levels = EpsLevels({'pivot': 100});
+    const emas = EpsLevels({'fast': 99});
+    final feed = EpsFeed(symbols: [
+      EpsSymbolSignals(symbol: 'NIFTY', price: 24500, ruleTimeframes: [
+        EpsRuleTimeframe(
+          rule: EpsRule.ep,
+          timeframe: '30m',
+          bias: 'BULLISH',
+          levels: levels,
+          emas: emas,
+          live: _trade(id: 'run'),
+          pending: _trade(id: 'pend'),
+          history: [_trade(id: 'old', open: false, status: 'stopped')],
+        ),
+        EpsRuleTimeframe(rule: EpsRule.ep, timeframe: '15m', live: _trade(id: 'stop', status: 'stopped')),
+        EpsRuleTimeframe(rule: EpsRule.ew, timeframe: '1H', pending: _trade(id: 'only-pending')),
+      ]),
+      EpsSymbolSignals(symbol: 'SENSEX', ruleTimeframes: [
+        EpsRuleTimeframe(rule: EpsRule.ep, timeframe: '30m', history: [_trade(open: false)]),
+      ]),
+    ]);
+
+    final active = feed.active;
+    expect(active.symbols.map((s) => s.symbol), ['NIFTY']);
+    final nifty = active.symbols.single;
+    expect(nifty.price, 24500);
+    final rtf = nifty.ruleTimeframes.single;
+    expect(rtf.rule, EpsRule.ep);
+    expect(rtf.timeframe, '30m');
+    expect(rtf.bias, 'BULLISH');
+    expect(rtf.levels, same(levels));
+    expect(rtf.emas, same(emas));
+    expect(rtf.live?.id, 'run');
+    expect(rtf.pending, isNull);
+    expect(rtf.history, isEmpty);
+
+    expect(const EpsFeed().active.symbols, isEmpty);
+  });
+
+  test('EpsFeed.inactive keeps what active leaves out, and counts it', () {
+    final feed = EpsFeed(symbols: [
+      EpsSymbolSignals(symbol: 'NIFTY', price: 24500, ruleTimeframes: [
+        EpsRuleTimeframe(
+          rule: EpsRule.ep,
+          timeframe: '30m',
+          bias: 'BULLISH',
+          live: _trade(id: 'run'),
+          pending: _trade(id: 'pend'),
+          history: [_trade(id: 'old', open: false, status: 'stopped')],
+        ),
+        EpsRuleTimeframe(rule: EpsRule.ep, timeframe: '15m', live: _trade(id: 'stop', status: 'stopped')),
+        EpsRuleTimeframe(rule: EpsRule.ew, timeframe: '1H', live: _trade(id: 'only-active')),
+      ]),
+      EpsSymbolSignals(symbol: 'SENSEX', ruleTimeframes: [
+        EpsRuleTimeframe(rule: EpsRule.ep, timeframe: '30m', live: _trade(id: 's-run')),
+      ]),
+    ]);
+
+    final inactive = feed.inactive;
+    expect(inactive.symbols.map((s) => s.symbol), ['NIFTY'], reason: 'SENSEX has only an active trade');
+    final nifty = inactive.symbols.single;
+    expect(nifty.price, 24500);
+    expect(nifty.ruleTimeframes.map((r) => r.timeframe), ['30m', '15m']);
+
+    final ep30 = nifty.ruleTimeframes.first;
+    expect(ep30.bias, 'BULLISH');
+    expect(ep30.live, isNull, reason: 'its live trade is active, so it stays in the main list');
+    expect(ep30.pending?.id, 'pend');
+    expect(ep30.history.single.id, 'old');
+    expect(nifty.ruleTimeframes.last.live?.id, 'stop');
+
+    expect(feed.inactiveCount, 3);
+    expect(const EpsFeed().inactive.symbols, isEmpty);
+    expect(const EpsFeed().inactiveCount, 0);
   });
 }

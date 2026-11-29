@@ -34,7 +34,7 @@ class _FeedBody extends StatelessWidget {
     final vm = context.watch<FeedViewModel>();
     final state = vm.state;
     final theme = Theme.of(context);
-    final symbols = state.feed?.symbols ?? const [];
+    final symbols = state.activeSymbols;
 
     return RefreshIndicator(
       onRefresh: vm.refresh,
@@ -77,9 +77,22 @@ class _FeedBody extends StatelessWidget {
           if (!state.loading && state.isEmpty && state.error == null)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 32),
-              child: Center(child: Text('No live NIFTY/SENSEX signals right now.')),
+              child: Center(child: Text('No active NIFTY/SENSEX signals right now.')),
             ),
           for (final symbol in symbols) ..._symbolSection(symbol),
+          if (state.inactiveCount > 0) ...[
+            const SizedBox(height: 20),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: ExpansionTile(
+                title: Text('Other signals (${state.inactiveCount})'),
+                subtitle: const Text('Pending, stopped and finished'),
+                childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                children: [for (final symbol in state.inactiveSymbols) ..._symbolSection(symbol)],
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -91,23 +104,19 @@ class _FeedBody extends StatelessWidget {
           symbol.price == null ? symbol.symbol : '${symbol.symbol}  ${symbol.price!.toStringAsFixed(2)}',
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
-        for (final rtf in symbol.ruleTimeframes) ..._ruleTimeframeSection(symbol.symbol, rtf),
+        for (final rtf in symbol.ruleTimeframes) ..._ruleTimeframeSection(symbol, rtf),
       ];
 
-  List<Widget> _ruleTimeframeSection(String symbolName, EpsRuleTimeframe rtf) {
+  List<Widget> _ruleTimeframeSection(EpsSymbolSignals symbol, EpsRuleTimeframe rtf) {
     final rule = rtf.rule == EpsRule.ep ? 'EP' : 'EW';
-    final label = '$symbolName · $rule · ${rtf.timeframe}';
+    final label = '${symbol.symbol} · $rule · ${rtf.timeframe}';
     return [
       Padding(
         padding: const EdgeInsets.only(top: 12, left: 4),
         child: Text(rtf.bias == null ? label : '$label · Bias: ${rtf.bias}'),
       ),
-      if (rtf.live != null)
-        EpsTradeCard(label: label, trade: rtf.live!)
-      else if (rtf.pending != null)
-        EpsTradeCard(label: '$label (pending)', trade: rtf.pending!)
-      else
-        const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('No live trade.')),
+      if (rtf.live != null) EpsTradeCard(label: label, trade: rtf.live!, price: symbol.price),
+      if (rtf.pending != null) EpsTradeCard(label: label, trade: rtf.pending!, price: symbol.price, pending: true),
       for (final h in rtf.history) EpsTradeCard(label: label, trade: h),
     ];
   }

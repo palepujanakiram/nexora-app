@@ -31,10 +31,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('not investment advice'), findsOneWidget);
-    expect(find.text('No live NIFTY/SENSEX signals right now.'), findsOneWidget);
+    expect(find.text('No active NIFTY/SENSEX signals right now.'), findsOneWidget);
   });
 
-  testWidgets('lists symbols, rules/timeframes, live trades, pending setups and history', (tester) async {
+  testWidgets('shows active trades, with stopped, pending and history collapsed below', (tester) async {
     repo.toReturn = const EpsFeed(symbols: [
       EpsSymbolSignals(symbol: 'NIFTY', ruleTimeframes: [
         EpsRuleTimeframe(
@@ -86,18 +86,148 @@ void main() {
         ),
       ]),
       EpsSymbolSignals(symbol: 'SENSEX', ruleTimeframes: [EpsRuleTimeframe(rule: EpsRule.ep, timeframe: '1H')]),
+      EpsSymbolSignals(symbol: 'BANKNIFTY', price: 51000, ruleTimeframes: [
+        EpsRuleTimeframe(
+          rule: EpsRule.ep,
+          timeframe: '15m',
+          live: EpsTrade(
+            id: 'live-stopped',
+            rule: EpsRule.ep,
+            side: 'BUY PE',
+            entry: 100,
+            stop: 110,
+            initialStop: 110,
+            riskPoints: 10,
+            targets: [],
+            status: 'STOPPED',
+            open: true,
+          ),
+        ),
+        EpsRuleTimeframe(
+          rule: EpsRule.ew,
+          timeframe: '1H',
+          live: EpsTrade(
+            id: 'live-t1',
+            rule: EpsRule.ew,
+            side: 'BUY CE',
+            entry: 200,
+            stop: 190,
+            initialStop: 180,
+            riskPoints: 20,
+            targets: [],
+            status: 't1',
+            open: true,
+          ),
+        ),
+      ]),
     ]);
     await pumpView(tester);
     await tester.pumpAndSettle();
 
     expect(find.text('NIFTY'), findsOneWidget);
-    expect(find.text('SENSEX'), findsOneWidget);
     expect(find.text('NIFTY · EP · 30m · Bias: BULLISH'), findsOneWidget);
-    expect(find.text('NIFTY · EW · 5m'), findsOneWidget);
-    expect(find.text('SENSEX · EP · 1H'), findsOneWidget, reason: 'no bias on the SENSEX rule/timeframe');
-    expect(find.text('No live trade.'), findsOneWidget, reason: 'SENSEX EP 1H has none');
-    expect(find.byType(EpsTradeCard), findsNWidgets(3), reason: 'NIFTY live + history, and the EW pending setup');
+    expect(find.text('NIFTY · EW · 5m'), findsNothing, reason: 'only a pending setup there');
+    expect(find.text('SENSEX'), findsNothing, reason: 'no active trade on any SENSEX timeframe');
+    expect(find.text('BANKNIFTY  51000.00'), findsOneWidget);
+    expect(find.text('BANKNIFTY · EP · 15m'), findsNothing, reason: 'its live trade is stopped');
+    expect(find.text('BANKNIFTY · EW · 1H'), findsNWidgets(2), reason: 'heading and card: target 1 hit, still running');
+    expect(find.text('No live trade.'), findsNothing);
+    expect(find.byType(EpsTradeCard), findsNWidgets(2), reason: 'NIFTY EP 30m and BANKNIFTY EW 1H only');
+    expect(find.text('No active NIFTY/SENSEX signals right now.'), findsNothing);
     expect(find.textContaining('Updated '), findsOneWidget);
+
+    // NIFTY EP 30m history, NIFTY EW 5m pending, BANKNIFTY EP 15m stopped.
+    expect(find.text('Other signals (3)'), findsOneWidget);
+    expect(find.text('Pending, stopped and finished'), findsOneWidget);
+
+    await tester.tap(find.text('Other signals (3)'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EpsTradeCard), findsNWidgets(5));
+    expect(find.text('Pending entry'), findsOneWidget, reason: 'NIFTY EW 5m');
+    expect(find.text('NIFTY · EW · 5m'), findsNWidgets(2), reason: 'heading and card');
+    expect(find.text('BANKNIFTY · EP · 15m'), findsWidgets, reason: 'its stopped trade, now shown');
+    expect(find.text('SENSEX'), findsNothing, reason: 'nothing at all on SENSEX');
+
+    await tester.tap(find.text('Other signals (3)'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EpsTradeCard), findsNWidgets(2));
+  });
+
+  testWidgets('a feed with only stopped and finished trades says there are no active signals', (tester) async {
+    repo.toReturn = const EpsFeed(symbols: [
+      EpsSymbolSignals(symbol: 'NIFTY', ruleTimeframes: [
+        EpsRuleTimeframe(
+          rule: EpsRule.ep,
+          timeframe: '30m',
+          live: EpsTrade(
+            id: 'closed',
+            rule: EpsRule.ep,
+            side: 'BUY CE',
+            entry: 100,
+            stop: 90,
+            initialStop: 90,
+            riskPoints: 10,
+            targets: [],
+            status: 't2',
+            open: false,
+          ),
+          history: [
+            EpsTrade(
+              id: 'hist',
+              rule: EpsRule.ep,
+              side: 'BUY PE',
+              entry: 50,
+              stop: 60,
+              initialStop: 60,
+              riskPoints: 10,
+              targets: [],
+              status: 'stopped',
+              open: false,
+            ),
+          ],
+        ),
+      ]),
+    ]);
+    await pumpView(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('No active NIFTY/SENSEX signals right now.'), findsOneWidget);
+    expect(find.byType(EpsTradeCard), findsNothing);
+    expect(find.text('NIFTY'), findsNothing);
+
+    await tester.tap(find.text('Other signals (2)'));
+    await tester.pumpAndSettle();
+    expect(find.text('NIFTY'), findsOneWidget);
+    expect(find.byType(EpsTradeCard), findsNWidgets(2), reason: 'the closed live trade and its history');
+  });
+
+  testWidgets('no collapsed section when every trade is active', (tester) async {
+    repo.toReturn = const EpsFeed(symbols: [
+      EpsSymbolSignals(symbol: 'NIFTY', ruleTimeframes: [
+        EpsRuleTimeframe(
+          rule: EpsRule.ep,
+          timeframe: '30m',
+          live: EpsTrade(
+            id: 'run',
+            rule: EpsRule.ep,
+            side: 'BUY CE',
+            entry: 100,
+            stop: 90,
+            initialStop: 90,
+            riskPoints: 10,
+            targets: [],
+            status: 'lock',
+            open: true,
+          ),
+        ),
+      ]),
+    ]);
+    await pumpView(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EpsTradeCard), findsOneWidget);
+    expect(find.byType(ExpansionTile), findsNothing);
+    expect(find.textContaining('Other signals'), findsNothing);
   });
 
   testWidgets('shows a load failure with Retry, which loads again', (tester) async {
