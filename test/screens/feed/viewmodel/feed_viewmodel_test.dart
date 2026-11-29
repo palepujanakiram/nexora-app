@@ -38,6 +38,30 @@ void main() {
     vm.dispose();
   });
 
+  test('selecting an index and a side keeps the other, and survives a refresh', () async {
+    final repo = FakeEpsSignalsRepository();
+    final vm = FeedViewModel(LoadSignalsFeedUseCase(repo), ticker: const Stream.empty());
+    await pumpEventQueue();
+    var notified = 0;
+    vm.addListener(() => notified++);
+
+    vm.selectSymbol('NIFTY');
+    vm.selectSide(OptionSide.pe);
+    expect(notified, 2);
+    expect(vm.state.symbol, 'NIFTY');
+    expect(vm.state.side, OptionSide.pe);
+
+    vm.selectSymbol('SENSEX');
+    expect(vm.state.side, OptionSide.pe);
+    vm.selectSide(null);
+    expect(vm.state.symbol, 'SENSEX');
+    expect(vm.state.side, isNull);
+
+    await vm.refresh();
+    expect(vm.state.symbol, 'SENSEX');
+    vm.dispose();
+  });
+
   test('ticks poll again; stop once disposed', () async {
     final repo = FakeEpsSignalsRepository();
     final ticker = StreamController<void>();

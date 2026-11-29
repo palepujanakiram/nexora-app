@@ -34,7 +34,7 @@ class _FeedBody extends StatelessWidget {
     final vm = context.watch<FeedViewModel>();
     final state = vm.state;
     final theme = Theme.of(context);
-    final symbols = state.feed?.symbols ?? const [];
+    final symbols = state.activeSymbols;
 
     return RefreshIndicator(
       onRefresh: vm.refresh,
@@ -66,6 +66,20 @@ class _FeedBody extends StatelessWidget {
             const SizedBox(height: 4),
             Text('Updated ${DateFormat('HH:mm:ss').format(state.lastUpdated!)}', style: theme.textTheme.bodySmall),
           ],
+          const SizedBox(height: 16),
+          _FilterRow(
+            title: 'Index',
+            choices: [(null, 'All'), for (final s in state.symbols) (s, s)],
+            selected: state.symbol,
+            onSelected: vm.selectSymbol,
+          ),
+          const SizedBox(height: 8),
+          _FilterRow(
+            title: 'Option',
+            choices: const [(null, 'All'), (OptionSide.ce, 'CE · Call'), (OptionSide.pe, 'PE · Put')],
+            selected: state.side,
+            onSelected: vm.selectSide,
+          ),
           if (state.error != null) ...[
             const SizedBox(height: 12),
             InfoBanner(
@@ -75,11 +89,24 @@ class _FeedBody extends StatelessWidget {
             ),
           ],
           if (!state.loading && state.isEmpty && state.error == null)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 32),
-              child: Center(child: Text('No live NIFTY/SENSEX signals right now.')),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 32),
+              child: Center(child: Text('No active ${state.selectionLabel} signals right now.')),
             ),
           for (final symbol in symbols) ..._symbolSection(symbol),
+          if (state.inactiveCount > 0) ...[
+            const SizedBox(height: 20),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: ExpansionTile(
+                title: Text('Other signals (${state.inactiveCount})'),
+                subtitle: const Text('Pending, stopped and finished'),
+                childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                children: [for (final symbol in state.inactiveSymbols) ..._symbolSection(symbol)],
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -91,24 +118,54 @@ class _FeedBody extends StatelessWidget {
           symbol.price == null ? symbol.symbol : '${symbol.symbol}  ${symbol.price!.toStringAsFixed(2)}',
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
-        for (final rtf in symbol.ruleTimeframes) ..._ruleTimeframeSection(symbol.symbol, rtf),
+        for (final rtf in symbol.ruleTimeframes) ..._ruleTimeframeSection(symbol, rtf),
       ];
 
-  List<Widget> _ruleTimeframeSection(String symbolName, EpsRuleTimeframe rtf) {
+  List<Widget> _ruleTimeframeSection(EpsSymbolSignals symbol, EpsRuleTimeframe rtf) {
     final rule = rtf.rule == EpsRule.ep ? 'EP' : 'EW';
-    final label = '$symbolName · $rule · ${rtf.timeframe}';
+    final label = '${symbol.symbol} · $rule · ${rtf.timeframe}';
     return [
       Padding(
         padding: const EdgeInsets.only(top: 12, left: 4),
         child: Text(rtf.bias == null ? label : '$label · Bias: ${rtf.bias}'),
       ),
-      if (rtf.live != null)
-        EpsTradeCard(label: label, trade: rtf.live!)
-      else if (rtf.pending != null)
-        EpsTradeCard(label: '$label (pending)', trade: rtf.pending!)
-      else
-        const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('No live trade.')),
+      if (rtf.live != null) EpsTradeCard(label: label, trade: rtf.live!, price: symbol.price),
+      if (rtf.pending != null) EpsTradeCard(label: label, trade: rtf.pending!, price: symbol.price, pending: true),
       for (final h in rtf.history) EpsTradeCard(label: label, trade: h),
     ];
+  }
+}
+
+/// One step of the filter: a title, then one chip per choice, a single one selected.
+class _FilterRow<T> extends StatelessWidget {
+  const _FilterRow({required this.title, required this.choices, required this.selected, required this.onSelected});
+
+  final String title;
+  final List<(T?, String)> choices;
+  final T? selected;
+  final ValueChanged<T?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        SizedBox(width: 64, child: Text(title, style: theme.textTheme.labelLarge)),
+        Expanded(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final (value, label) in choices)
+                ChoiceChip(
+                  label: Text(label),
+                  selected: value == selected,
+                  onSelected: (_) => onSelected(value),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
