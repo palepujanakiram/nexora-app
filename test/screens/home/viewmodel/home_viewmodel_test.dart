@@ -3,7 +3,7 @@ import 'package:nexora_app/screens/home/model/home_tab.dart';
 import 'package:nexora_app/screens/home/viewmodel/home_viewmodel.dart';
 
 void main() {
-  test('starts on the Signals feed and notifies only on an actual change', () {
+  test('starts on Recommendations and notifies only on an actual change', () {
     final vm = HomeViewModel();
     var notified = 0;
     vm.addListener(() => notified++);
@@ -12,16 +12,16 @@ void main() {
     vm.select(HomeTab.feed);
     expect(notified, 0);
 
-    vm.select(HomeTab.activity);
-    expect(vm.tab, HomeTab.activity);
+    vm.select(HomeTab.settings);
+    expect(vm.tab, HomeTab.settings);
     expect(notified, 1);
 
-    vm.select(HomeTab.activity);
+    vm.select(HomeTab.settings);
     expect(notified, 1);
   });
 
   group('with a server', () {
-    test('syncs on start and when Accounts or Activity is opened', () async {
+    test('syncs on start and when Brokers is opened', () async {
       var syncs = 0;
       final vm = HomeViewModel(sync: () async {
         syncs++;
@@ -31,12 +31,12 @@ void main() {
       expect(syncs, 1);
       vm.select(HomeTab.settings);
       await pumpEventQueue();
-      expect(syncs, 1, reason: 'Settings needs no fresh data');
+      expect(syncs, 1, reason: 'Profile needs no fresh data');
       vm.select(HomeTab.accounts);
       await pumpEventQueue();
-      vm.select(HomeTab.activity);
+      vm.select(HomeTab.settings);
       await pumpEventQueue();
-      expect(syncs, 3);
+      expect(syncs, 2);
       expect(vm.syncError, isNull);
     });
 

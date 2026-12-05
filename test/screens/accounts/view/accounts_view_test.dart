@@ -50,7 +50,7 @@ void main() {
   testWidgets('empty state', (tester) async {
     await pumpView(tester);
 
-    expect(find.text('Broker accounts'), findsOneWidget);
+    expect(find.text('Brokers'), findsOneWidget);
     expect(find.text('No accounts yet.'), findsOneWidget);
     expect(find.byType(AccountTile), findsNothing);
     expect(find.text('Add account'), findsOneWidget);

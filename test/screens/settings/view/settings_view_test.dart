@@ -54,9 +54,9 @@ void main() {
 
   testWidgets('shows the stored settings (mobile layout)', (tester) async {
     await pumpView(tester);
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Profile'), findsOneWidget);
     expect(find.text('Theme colour'), findsOneWidget);
-    expect(tester.widget<ThemeColorPicker>(find.byType(ThemeColorPicker)).selected, ThemeColor.green);
+    expect(tester.widget<ThemeColorPicker>(find.byType(ThemeColorPicker)).selected, ThemeColor.navy);
     expect(tester.widget<SegmentedButton<EntryPriceMode>>(find.byType(SegmentedButton<EntryPriceMode>)).selected,
         {EntryPriceMode.high});
     for (final m in EntryPriceMode.values) {
@@ -118,7 +118,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'https://q.example');
     await tester.pump();
     expect(settings.current.corsProxy, '');
-    await tester.tapAt(tester.getCenter(find.text('Settings')));
+    await tester.tapAt(tester.getCenter(find.text('Profile')));
     await tester.pumpAndSettle();
     expect(settings.current.corsProxy, 'https://q.example');
   });
@@ -131,7 +131,7 @@ void main() {
       // Focusing the field and tapping elsewhere must not wipe the stored URL.
       await tester.tap(find.byType(TextField));
       await tester.pump();
-      await tester.tapAt(tester.getCenter(find.text('Settings')));
+      await tester.tapAt(tester.getCenter(find.text('Profile')));
       await tester.pumpAndSettle();
       expect(settings.current.corsProxy, 'https://saved.example');
       expect(proxyText(tester), 'https://saved.example');

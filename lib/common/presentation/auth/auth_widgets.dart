@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'code_boxes.dart';
 import 'login_style.dart';
 
-/// Bold teal text that acts as a button; greyed out when [onTap] is null.
+/// Accent text that acts as a button; greyed out when [onTap] is null.
 class AuthLink extends StatelessWidget {
   const AuthLink(this.text, {super.key, required this.style, required this.onTap});
 
@@ -26,7 +26,7 @@ class AuthLink extends StatelessWidget {
       );
 }
 
-/// The full-width teal button; a spinner and disabled while [busy].
+/// The full-width primary button; a spinner and disabled while [busy].
 class AuthButton extends StatelessWidget {
   const AuthButton(this.label, {super.key, required this.style, required this.busy, required this.onPressed});
 
@@ -56,8 +56,45 @@ List<Widget> authError(String? error, LoginStyle style) => [
       ],
     ];
 
-/// `+91` in its own box, then the 10-digit number.
-class MobileNumberField extends StatelessWidget {
+/// Logo tile plus stacked "Srisarni" / "STOCKS" wordmark, for the hero plane.
+class BrandLockup extends StatelessWidget {
+  const BrandLockup({super.key, required this.style, this.compact = false});
+
+  final LoginStyle style;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final tile = 40.0;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: tile,
+          height: tile,
+          decoration: BoxDecoration(
+            color: const Color(0xFF071227),
+            borderRadius: BorderRadius.circular(compact ? 10 : 12),
+            border: Border.all(color: style.onHero.withValues(alpha: 0.12)),
+          ),
+          alignment: Alignment.center,
+          child: Icon(Icons.bar_chart_rounded, color: style.onHero, size: 22),
+        ),
+        const SizedBox(width: 12),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Srisarni', style: style.brandWordmark),
+            Text('STOCKS', style: style.brandSubmark),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// `+91` prefix and the 10-digit number in one control (Stitch tel field).
+class MobileNumberField extends StatefulWidget {
   const MobileNumberField({
     super.key,
     required this.controller,
@@ -74,34 +111,94 @@ class MobileNumberField extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
 
   @override
-  Widget build(BuildContext context) => Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            height: 62,
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            alignment: Alignment.center,
-            decoration: style.box(),
-            child: Text('+91', style: style.input),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TextFormField(
-              key: const Key('mobile'),
-              controller: controller,
-              style: style.input,
-              cursorColor: style.focusedBorder,
-              keyboardType: TextInputType.phone,
-              autofillHints: const [AutofillHints.telephoneNumberNational],
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
-              textInputAction: textInputAction,
-              onFieldSubmitted: onSubmitted,
-              decoration: style.fieldDecoration(hint: '10-digit number'),
-              validator: validator,
+  State<MobileNumberField> createState() => _MobileNumberFieldState();
+}
+
+class _MobileNumberFieldState extends State<MobileNumberField> {
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = widget.style;
+    return FormField<String>(
+      validator: (_) => widget.validator(widget.controller.text),
+      builder: (state) {
+        // Re-validate when digits change so errors clear as the user types.
+        void onChanged(String v) {
+          state.didChange(v);
+          state.validate();
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DecoratedBox(
+              decoration: style.box(focused: _focus.hasFocus, hasError: state.hasError),
+              child: Row(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16),
+                    child: Text('+91', style: style.input.copyWith(fontWeight: FontWeight.w600)),
+                  ),
+                  Container(
+                    width: 1,
+                    height: 28,
+                    margin: const EdgeInsets.symmetric(horizontal: 12),
+                    color: style.border,
+                  ),
+                  Expanded(
+                    child: TextField(
+                      key: const Key('mobile'),
+                      controller: widget.controller,
+                      focusNode: _focus,
+                      style: style.input,
+                      cursorColor: style.focusedBorder,
+                      keyboardType: TextInputType.phone,
+                      autofillHints: const [AutofillHints.telephoneNumberNational],
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(10),
+                      ],
+                      textInputAction: widget.textInputAction,
+                      onChanged: onChanged,
+                      onSubmitted: widget.onSubmitted,
+                      decoration: InputDecoration(
+                        hintText: '98765 43210',
+                        hintStyle: style.hint,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        errorBorder: InputBorder.none,
+                        focusedErrorBorder: InputBorder.none,
+                        contentPadding: const EdgeInsets.fromLTRB(0, 16, 16, 16),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
-      );
+            if (state.hasError) ...[
+              const SizedBox(height: 8),
+              Text(state.errorText!, style: style.errorText),
+            ],
+          ],
+        );
+      },
+    );
+  }
 }
 
 /// The step after a code is texted: six boxes, a resend countdown and Verify.
@@ -140,8 +237,9 @@ class CodeStep extends StatelessWidget {
   /// Shown under [error], e.g. a link to sign in instead.
   final Widget? errorAction;
 
-  /// `28` → `0:28`.
-  static String clock(int seconds) => '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+  /// `28` → `00:28`.
+  static String clock(int seconds) =>
+      '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) => Column(
@@ -149,11 +247,15 @@ class CodeStep extends StatelessWidget {
         children: [
           Align(
             alignment: Alignment.centerLeft,
-            child: AuthLink('← Back', style: style, onTap: busy ? null : onBack),
+            child: IconButton(
+              tooltip: 'Back to login',
+              onPressed: busy ? null : onBack,
+              icon: Icon(Icons.arrow_back, color: style.text),
+            ),
           ),
-          const SizedBox(height: 28),
-          Text('Enter the code', style: style.title),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
+          Text('Verify your mobile number', style: style.title),
+          const SizedBox(height: 12),
           Text.rich(
             TextSpan(
               style: style.body,
@@ -162,12 +264,14 @@ class CodeStep extends StatelessWidget {
                 WidgetSpan(
                   alignment: PlaceholderAlignment.baseline,
                   baseline: TextBaseline.alphabetic,
-                  child: AuthLink('Change number', style: style, onTap: busy ? null : onBack),
+                  child: AuthLink('Change', style: style, onTap: busy ? null : onBack),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 28),
+          Text('Enter 6-digit OTP', style: style.label),
+          const SizedBox(height: 10),
           CodeBoxes(
             fieldKey: const Key('code'),
             controller: controller,
@@ -178,23 +282,20 @@ class CodeStep extends StatelessWidget {
             },
             onSubmitted: (_) => onVerify(),
           ),
+          const SizedBox(height: 12),
+          Text(
+            resendIn > 0 ? 'Resend code in ${clock(resendIn)}' : "Didn't get it?",
+            style: style.caption,
+          ),
           ...authError(error, style),
           if (error != null && errorAction != null)
             Align(alignment: Alignment.centerLeft, child: errorAction),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  resendIn > 0 ? 'Resend code in ${clock(resendIn)}' : 'Didn\'t get it?',
-                  style: style.label,
-                ),
-              ),
-              AuthLink('Resend', style: style, onTap: busy || resendIn > 0 ? null : onResend),
-            ],
-          ),
           const SizedBox(height: 24),
-          AuthButton('Verify and continue', style: style, busy: busy, onPressed: onVerify),
+          AuthButton('Verify & Continue', style: style, busy: busy, onPressed: onVerify),
+          const SizedBox(height: 16),
+          Center(
+            child: AuthLink('Resend OTP', style: style, onTap: busy || resendIn > 0 ? null : onResend),
+          ),
         ],
       );
 }

@@ -29,7 +29,7 @@ class HomeViewModel extends ChangeNotifier {
     _tab = tab;
     notifyListeners();
     // Pick up what other devices changed.
-    if (tab == HomeTab.accounts || tab == HomeTab.activity) unawaited(sync());
+    if (tab == HomeTab.accounts) unawaited(sync());
   }
 
   Future<void> sync() async {

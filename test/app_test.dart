@@ -55,7 +55,7 @@ void main() {
     expect(find.byType(HomeView), findsOneWidget);
 
     accepted = false;
-    await tester.tap(find.text('Accounts'));
+    await tester.tap(find.text('Brokers'));
     await tester.runAsync(pumpEventQueue);
     await tester.pumpAndSettle();
     expect(find.byType(LoginView), findsOneWidget);
@@ -79,7 +79,7 @@ void main() {
     await tester.pump();
 
     await tester.enterText(find.byKey(const Key('mobile')), '9876543210');
-    await tester.tap(find.widgetWithText(FilledButton, 'Send code'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
     await tester.runAsync(pumpEventQueue);
     await tester.pump();
     expect(find.textContaining('We sent a 6-digit code to +91 98765 43210.', findRichText: true), findsOneWidget);

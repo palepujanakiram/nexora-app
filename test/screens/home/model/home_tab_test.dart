@@ -3,12 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexora_app/screens/home/model/home_tab.dart';
 
 void main() {
-  test('tabs are in navigation order with labels and icons', () {
-    expect(HomeTab.values.map((t) => t.label), ['Signals', 'Accounts', 'Activity', 'Settings']);
-    expect(HomeTab.feed.icon, Icons.show_chart_outlined);
-    expect(HomeTab.feed.selectedIcon, Icons.show_chart);
-    expect(HomeTab.accounts.selectedIcon, Icons.key);
-    expect(HomeTab.activity.icon, Icons.receipt_long_outlined);
-    expect(HomeTab.settings.selectedIcon, Icons.tune);
+  test('signed-in roots match the Stitch bottom nav', () {
+    expect(HomeTab.values.map((t) => t.label), ['Recommendations', 'Brokers', 'Profile']);
+    expect(HomeTab.feed.icon, Icons.trending_up_outlined);
+    expect(HomeTab.feed.selectedIcon, Icons.trending_up);
+    expect(HomeTab.accounts.selectedIcon, Icons.account_balance);
+    expect(HomeTab.settings.selectedIcon, Icons.person);
   });
 }

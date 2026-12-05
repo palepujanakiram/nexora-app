@@ -136,6 +136,17 @@ void main() {
               .having((e) => e.statusCode, 'status', isNull)));
     });
 
+    test('explains a browser CORS / Failed to fetch failure', () async {
+      final client = NexoraServerApi(
+        MockClient((_) => throw Exception('ClientException: Failed to fetch')),
+        baseUrl: 'https://srv.test',
+      );
+      await expectLater(
+        client.get('/x'),
+        throwsA(isA<ServerApiException>().having((e) => e.message, 'message', contains('likely CORS'))),
+      );
+    });
+
     test('gives up after the timeout', () async {
       final never = Completer<http.Response>();
       final client = NexoraServerApi(MockClient((_) => never.future),

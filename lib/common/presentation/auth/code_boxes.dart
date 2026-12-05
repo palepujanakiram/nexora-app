@@ -43,7 +43,7 @@ class _CodeBoxesState extends State<CodeBoxes> {
   Widget build(BuildContext context) {
     final style = widget.style;
     return SizedBox(
-      height: 64,
+      height: 48,
       child: Stack(
         children: [
           ListenableBuilder(
@@ -53,17 +53,18 @@ class _CodeBoxesState extends State<CodeBoxes> {
               return Row(
                 children: [
                   for (var i = 0; i < widget.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 10),
+                    if (i > 0) const SizedBox(width: 8),
                     Expanded(
                       child: DecoratedBox(
                         decoration: style.box(
                           // The box the next digit goes into, or the last one when full.
                           focused: _focus.hasFocus && i == digits.length.clamp(0, widget.length - 1),
+                          borderRadius: LoginStyle.otpRadius,
                         ),
                         child: Center(
                           child: Text(
                             i < digits.length ? digits[i] : '',
-                            style: style.input.copyWith(fontSize: 24, fontWeight: FontWeight.w700),
+                            style: style.otpDigit,
                           ),
                         ),
                       ),

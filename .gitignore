@@ -32,6 +32,9 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+# Staged Flutter web output for Fly deploys (copied in CI).
+/deploy/web/public/
+
 
 # Symbolication related
 app.*.symbols

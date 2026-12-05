@@ -34,8 +34,9 @@ class AccountTile extends StatelessWidget {
             child: Row(
               children: [
                 Switch(value: a.enabled, onChanged: onEnabledChanged),
-                const Text('Use by default'),
-                const Spacer(),
+                const Flexible(
+                  child: Text('Use by default', overflow: TextOverflow.ellipsis),
+                ),
                 TextButton.icon(
                   onPressed: onLogin,
                   icon: const Icon(Icons.login),

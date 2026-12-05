@@ -18,9 +18,10 @@ enum ExitMode {
 
 /// Seed colours the user can pick for the app theme. Stored by name.
 enum ThemeColor {
+  navy('Navy', 0xFF0E2A47),
+  indigo('Indigo', 0xFF335CFF),
   green('Green', 0xFF1E6F5C),
   blue('Blue', 0xFF1565C0),
-  indigo('Indigo', 0xFF3949AB),
   purple('Purple', 0xFF7B1FA2),
   pink('Pink', 0xFFC2185B),
   red('Red', 0xFFC62828),
@@ -41,7 +42,7 @@ class AppSettings {
     this.exitMode = ExitMode.withStopAndTarget,
     this.targetIndex = 0,
     this.corsProxy = '',
-    this.themeColor = ThemeColor.green,
+    this.themeColor = ThemeColor.navy,
   });
 
   final EntryPriceMode entryPriceMode;

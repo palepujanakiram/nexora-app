@@ -24,15 +24,16 @@ class _ActivityBody extends StatelessWidget {
     final vm = context.watch<ActivityViewModel>();
     final state = vm.state;
     final fmt = DateFormat('dd MMM, HH:mm:ss');
-    return ListView(
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Activity'),
+        actions: [
+          if (!state.isEmpty) TextButton(onPressed: vm.clear, child: const Text('Clear')),
+        ],
+      ),
+      body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Row(
-          children: [
-            Expanded(child: Text('Activity', style: Theme.of(context).textTheme.headlineSmall)),
-            if (!state.isEmpty) TextButton(onPressed: vm.clear, child: const Text('Clear')),
-          ],
-        ),
         if (state.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 32),
@@ -47,6 +48,7 @@ class _ActivityBody extends StatelessWidget {
           ExecutionResultCard(result: r),
         ],
       ],
+      ),
     );
   }
 }

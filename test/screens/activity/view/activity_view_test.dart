@@ -24,7 +24,7 @@ void main() {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: ActivityView())));
+    await tester.pumpWidget(const MaterialApp(home: ActivityView()));
     await tester.pumpAndSettle();
   }
 

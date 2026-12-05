@@ -18,12 +18,12 @@ void main() {
     expect(s.exitMode, ExitMode.withStopAndTarget);
     expect(s.targetIndex, 0);
     expect(s.corsProxy, '');
-    expect(s.themeColor, ThemeColor.green);
+    expect(s.themeColor, ThemeColor.navy);
   });
 
   test('defaults when stored value is not a JSON object', () async {
     final s = SettingsRepositoryImpl(await prefsWith({_key: '[1,2]'})).current;
-    expect(s.themeColor, ThemeColor.green);
+    expect(s.themeColor, ThemeColor.navy);
   });
 
   test('loads stored settings', () async {
@@ -48,7 +48,7 @@ void main() {
     await sub.cancel();
 
     expect(repo.current.themeColor, ThemeColor.purple);
-    expect(emitted, [ThemeColor.green, ThemeColor.purple]);
+    expect(emitted, [ThemeColor.navy, ThemeColor.purple]);
     expect((prefs.readJson(_key)! as Map)['themeColor'], 'purple');
     final reloaded = SettingsRepositoryImpl(prefs).current;
     expect(reloaded.themeColor, ThemeColor.purple);

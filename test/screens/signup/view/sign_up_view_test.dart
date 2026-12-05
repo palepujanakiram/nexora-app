@@ -73,7 +73,7 @@ void main() {
     await open(tester);
     expect(find.text('Create your account'), findsOneWidget);
     expect(find.text('It takes about a minute.'), findsOneWidget);
-    for (final text in ['Full name', 'As on your PAN', 'Mobile number', '+91', '10-digit number', 'Email', 'you@example.com']) {
+    for (final text in ['Full name', 'As on your PAN', 'Mobile number', '+91', '98765 43210', 'Email', 'you@example.com']) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
     expect(find.text('PLEASE CONFIRM EACH OF THESE'), findsOneWidget);
@@ -87,9 +87,9 @@ void main() {
     await create(tester);
     expect(server.calls, ['requestSignUpCode https://nexora-backend-jp.fly.dev +919876543210 Ravi Kumar ravi@example.com']);
 
-    expect(find.text('Enter the code'), findsOneWidget);
+    expect(find.text('Verify your mobile number'), findsOneWidget);
     expect(find.textContaining('We sent a 6-digit code to +91 98765 43210.', findRichText: true), findsOneWidget);
-    expect(find.text('Resend code in 0:30'), findsOneWidget);
+    expect(find.text('Resend code in 00:30'), findsOneWidget);
 
     await tester.enterText(code, '123456');
     await tester.pumpAndSettle();
@@ -128,8 +128,8 @@ void main() {
 
     await tester.tap(find.text('Sign in instead'));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome back'), findsOneWidget);
-    expect(tester.widget<TextFormField>(mobile).controller!.text, '9876543210');
+    expect(find.text('Welcome to Srisarni Stocks'), findsOneWidget);
+    expect(tester.widget<TextField>(mobile).controller!.text, '9876543210');
   });
 
   testWidgets('an email that is taken goes back to the form to fix it', (tester) async {
@@ -151,27 +151,27 @@ void main() {
     await create(tester);
     await tester.enterText(code, '11');
     await tester.pump(const Duration(seconds: 30));
-    await tester.tap(find.text('Resend'));
+    await tester.tap(find.text('Resend OTP'));
     await tester.pump();
     expect(server.calls.where((c) => c.startsWith('requestSignUpCode')), hasLength(2));
     expect(tester.widget<TextField>(code).controller!.text, isEmpty, reason: 'a new code clears the old one');
 
-    await tester.tap(find.text('Change number'));
+    await tester.tap(find.text('Change'));
     await tester.pump();
     expect(find.text('Create your account'), findsOneWidget);
-    expect(tester.widget<TextFormField>(mobile).controller!.text, '9876543210');
+    expect(tester.widget<TextField>(mobile).controller!.text, '9876543210');
 
     await tester.tap(find.text('← Back'));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome back'), findsOneWidget);
-    expect(tester.widget<TextFormField>(mobile).controller!.text, isEmpty, reason: 'nothing to fill in');
+    expect(find.text('Welcome to Srisarni Stocks'), findsOneWidget);
+    expect(tester.widget<TextField>(mobile).controller!.text, isEmpty, reason: 'nothing to fill in');
 
     await tester.tap(find.text('Create an account'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Sign in'));
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('Welcome to Srisarni Stocks'), findsOneWidget);
   });
 
   testWidgets('shows a spinner and locks the form while the code is on its way', (tester) async {
@@ -185,7 +185,7 @@ void main() {
 
     server.hold!.complete();
     await tester.pump();
-    expect(find.text('Enter the code'), findsOneWidget);
+    expect(find.text('Verify your mobile number'), findsOneWidget);
   });
 
   testWidgets('shows why the code could not be sent', (tester) async {
@@ -199,6 +199,6 @@ void main() {
 
   testWidgets('uses darker colours in dark mode', (tester) async {
     await open(tester, theme: ThemeData(brightness: Brightness.dark));
-    expect(tester.widget<Scaffold>(find.byType(Scaffold).last).backgroundColor, const Color(0xFF0E1A18));
+    expect(tester.widget<Scaffold>(find.byType(Scaffold).last).backgroundColor, const Color(0xFF071227));
   });
 }

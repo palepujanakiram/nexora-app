@@ -43,7 +43,7 @@ class _FeedBody extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text('Signals', style: theme.textTheme.headlineSmall)),
+              Expanded(child: Text('Recommendations', style: theme.textTheme.headlineSmall)),
               if (state.loading)
                 const Padding(
                   padding: EdgeInsets.all(12),

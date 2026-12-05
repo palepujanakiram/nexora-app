@@ -99,7 +99,18 @@ class NexoraServerApi {
       return await http.Response.fromStream(await _http.send(request).timeout(timeout));
     } on TimeoutException {
       throw ServerApiException('The server took too long to answer. Check your connection and try again.');
-    } catch (_) {
+    } catch (e) {
+      // Browsers surface CORS failures as a generic network error (often
+      // "Failed to fetch") with no HTTP status. Point the user at CORS_ORIGINS.
+      final detail = e.toString().toLowerCase();
+      if (detail.contains('failed to fetch') || detail.contains('xmlhttprequest') || detail.contains('network error')) {
+        throw ServerApiException(
+          'Couldn\'t reach $baseUrl from this page (likely CORS). '
+          'Add this page\'s origin to the server\'s CORS_ORIGINS, e.g. '
+          'fly secrets set CORS_ORIGINS="http://localhost:8080". '
+          'Then run the web app on a fixed port: flutter run -d chrome --web-port=8080.',
+        );
+      }
       throw ServerApiException('Couldn\'t reach the server at $baseUrl. Check the address and your connection.');
     }
   }

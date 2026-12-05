@@ -12,12 +12,12 @@ void main() {
 
   test('settings saved before theme colour existed load with the default', () {
     final back = AppSettingsModel.fromJson({'entryPriceMode': 'low', 'exitMode': 'entryOnly'});
-    expect(back.themeColor, ThemeColor.green);
+    expect(back.themeColor, ThemeColor.navy);
     expect(back.entryPriceMode, EntryPriceMode.low);
   });
 
   test('unknown enum names fall back to defaults', () {
     final back = AppSettingsModel.fromJson({'themeColor': 'chartreuse'});
-    expect(back.themeColor, ThemeColor.green);
+    expect(back.themeColor, ThemeColor.navy);
   });
 }

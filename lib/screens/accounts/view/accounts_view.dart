@@ -38,9 +38,12 @@ class _AccountsBody extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: [
-          Text('Broker accounts', style: theme.textTheme.headlineSmall),
+          Text('Brokers', style: theme.textTheme.headlineSmall),
           const SizedBox(height: 4),
-          const Text('Add as many API keys per broker as you need. Sessions expire daily, so log in each morning.'),
+          Text(
+            'Connect your trading account to act on ideas. Sessions expire daily, so log in each morning.',
+            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
           const SizedBox(height: 12),
           if (state.isEmpty)
             const Padding(

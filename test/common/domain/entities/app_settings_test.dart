@@ -8,7 +8,7 @@ void main() {
     expect(s.exitMode, ExitMode.withStopAndTarget);
     expect(s.targetIndex, 0);
     expect(s.corsProxy, '');
-    expect(s.themeColor, ThemeColor.green);
+    expect(s.themeColor, ThemeColor.navy);
   });
 
   test('copyWith with no arguments keeps every field', () {
@@ -48,7 +48,7 @@ void main() {
     expect(ExitMode.withStopAndTarget.label, 'Entry + stop loss & target (GTT)');
     expect(ThemeColor.green.label, 'Green');
     expect(ThemeColor.green.argb, 0xFF1E6F5C);
-    expect(ThemeColor.values, hasLength(11));
-    expect(ThemeColor.values.map((c) => c.argb).toSet(), hasLength(11), reason: 'colours are distinct');
+    expect(ThemeColor.values, hasLength(12));
+    expect(ThemeColor.values.map((c) => c.argb).toSet(), hasLength(12), reason: 'colours are distinct');
   });
 }

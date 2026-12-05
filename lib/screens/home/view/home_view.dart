@@ -3,9 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../../../common/di/injector.dart';
 import '../../../common/domain/usecases/sync_from_server_usecase.dart';
+import '../../../common/presentation/layout/breakpoints.dart';
 import '../../../common/presentation/widgets/info_banner.dart';
 import '../../accounts/view/accounts_view.dart';
-import '../../activity/view/activity_view.dart';
 import '../../feed/view/feed_view.dart';
 import '../../settings/view/settings_view.dart';
 import '../model/home_tab.dart';
@@ -33,7 +33,6 @@ class _HomeBodyState extends State<_HomeBody> {
   static const _pages = {
     HomeTab.feed: FeedView(),
     HomeTab.accounts: AccountsView(),
-    HomeTab.activity: ActivityView(),
     HomeTab.settings: SettingsView(),
   };
 
@@ -59,37 +58,73 @@ class _HomeBodyState extends State<_HomeBody> {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<HomeViewModel>();
+    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.wide;
+    final stack = ValueListenableBuilder<int>(
+      valueListenable: dataGeneration,
+      builder: (context, generation, _) => IndexedStack(
+        key: ValueKey(generation),
+        // IndexedStack keeps each tab's state (e.g. a parsed signal) while switching.
+        index: vm.tab.index,
+        children: [for (final t in HomeTab.values) _pages[t]!],
+      ),
+    );
+
+    final content = Column(
+      children: [
+        if (vm.syncError != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: InfoBanner(
+              text: 'Couldn\'t load from the server: ${vm.syncError}',
+              color: Theme.of(context).colorScheme.errorContainer,
+              action: TextButton(onPressed: vm.sync, child: const Text('Retry')),
+            ),
+          ),
+        Expanded(child: stack),
+      ],
+    );
+
+    if (wide) {
+      // Stitch web / tablet: left nav rail, no bottom tabs.
+      return Scaffold(
+        body: SafeArea(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              NavigationRail(
+                selectedIndex: vm.tab.index,
+                onDestinationSelected: (i) => vm.select(HomeTab.values[i]),
+                labelType: NavigationRailLabelType.all,
+                destinations: [
+                  for (final t in HomeTab.values)
+                    NavigationRailDestination(
+                      icon: Icon(t.icon),
+                      selectedIcon: Icon(t.selectedIcon),
+                      label: Text(t.label),
+                    ),
+                ],
+              ),
+              const VerticalDivider(width: 1, thickness: 1),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: content,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
-            child: Column(
-              children: [
-                if (vm.syncError != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: InfoBanner(
-                      text: 'Couldn\'t load from the server: ${vm.syncError}',
-                      color: Theme.of(context).colorScheme.errorContainer,
-                      action: TextButton(onPressed: vm.sync, child: const Text('Retry')),
-                    ),
-                  ),
-                Expanded(
-                  // Rebuilt when the app connects to or leaves a server, so every
-                  // screen's view model picks up the new repositories.
-                  child: ValueListenableBuilder<int>(
-                    valueListenable: dataGeneration,
-                    builder: (context, generation, _) => IndexedStack(
-                      key: ValueKey(generation),
-                      // IndexedStack keeps each tab's state (e.g. a parsed signal) while switching.
-                      index: vm.tab.index,
-                      children: [for (final t in HomeTab.values) _pages[t]!],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            child: content,
           ),
         ),
       ),

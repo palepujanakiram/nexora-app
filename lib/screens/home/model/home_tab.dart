@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+/// Signed-in roots. Matches the Stitch bottom nav: Recommendations, Brokers, Profile.
+/// Activity opens from Profile, not as a fourth tab.
 enum HomeTab {
-  feed('Signals', Icons.show_chart_outlined, Icons.show_chart),
-  accounts('Accounts', Icons.key_outlined, Icons.key),
-  activity('Activity', Icons.receipt_long_outlined, Icons.receipt_long),
-  settings('Settings', Icons.tune_outlined, Icons.tune);
+  feed('Recommendations', Icons.trending_up_outlined, Icons.trending_up),
+  accounts('Brokers', Icons.account_balance_outlined, Icons.account_balance),
+  settings('Profile', Icons.person_outline, Icons.person);
 
   const HomeTab(this.label, this.icon, this.selectedIcon);
   final String label;

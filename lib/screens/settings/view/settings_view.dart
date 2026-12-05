@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../common/di/injector.dart';
 import '../../../common/domain/entities/app_settings.dart';
+import '../../activity/view/activity_view.dart';
 import '../model/settings_state.dart';
 import '../viewmodel/server_viewmodel.dart';
 import '../viewmodel/settings_viewmodel.dart';
@@ -77,9 +78,18 @@ class _SettingsBodyState extends State<_SettingsBody> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text('Settings', style: theme.textTheme.headlineSmall),
+        Text('Profile', style: theme.textTheme.headlineSmall),
         const SizedBox(height: 16),
         const ServerSection(),
+        const Divider(height: 40),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.receipt_long_outlined),
+          title: const Text('Activity'),
+          subtitle: const Text('Orders placed from recommendations'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ActivityView())),
+        ),
         const Divider(height: 40),
         Text('Theme colour', style: theme.textTheme.titleSmall),
         const SizedBox(height: 12),

@@ -7,6 +7,7 @@ import 'package:nexora_app/common/domain/entities/server_session.dart';
 import 'package:nexora_app/screens/login/usecase/get_sign_in_notice_usecase.dart';
 import 'package:nexora_app/screens/login/usecase/send_code_usecase.dart';
 import 'package:nexora_app/screens/login/usecase/sign_in_usecase.dart';
+import 'package:nexora_app/common/presentation/auth/login_style.dart';
 import 'package:nexora_app/screens/login/view/login_view.dart';
 import 'package:nexora_app/screens/login/viewmodel/login_viewmodel.dart';
 import 'package:nexora_app/screens/signup/usecase/send_sign_up_code_usecase.dart';
@@ -31,8 +32,8 @@ void main() {
 
   tearDown(() => sl.reset());
 
-  Future<void> pump(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(800, 1600);
+  Future<void> pump(WidgetTester tester, {Size size = const Size(390, 884)}) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: LoginView()));
@@ -45,32 +46,34 @@ void main() {
 
   Future<void> sendCode(WidgetTester tester, [String number = '9876543210']) async {
     await tester.enterText(mobile, number);
-    await tester.tap(button('Send code'));
+    await tester.tap(button('Continue'));
     await tester.pump();
   }
 
   testWidgets('asks for the mobile number, then signs in with the texted code', (tester) async {
     await pump(tester);
-    expect(find.text('SRISARANI\nSTOCKS'), findsOneWidget);
-    expect(find.text('Welcome back'), findsOneWidget);
-    expect(find.text('Sign in with your mobile number. We will send you a one-time code.'), findsOneWidget);
+    expect(find.text('Srisarni'), findsOneWidget);
+    expect(find.text('Welcome to Srisarni Stocks'), findsOneWidget);
+    expect(find.text('Sign in with your mobile number to view recommendations and manage your broker.'), findsOneWidget);
     expect(find.text('+91'), findsOneWidget);
-    expect(find.text('10-digit number'), findsOneWidget);
-    expect(find.text(ServerSession.defaultUrl), findsOneWidget, reason: 'shown under Server');
+    expect(find.text('98765 43210'), findsOneWidget);
+    await tester.ensureVisible(find.text('Server'));
+    await tester.pumpAndSettle();
+    expect(find.text(ServerSession.defaultUrl), findsWidgets, reason: 'shown under Server');
     expect(ServerSession.defaultUrl, 'https://nexora-backend-jp.fly.dev');
 
-    await tester.tap(button('Send code'));
+    await tester.tap(button('Continue'));
     await tester.pump();
     expect(find.text('Enter your 10-digit mobile number.'), findsOneWidget);
     await tester.enterText(mobile, '98765abc43210');
-    expect(tester.widget<TextFormField>(mobile).controller!.text, '9876543210', reason: 'digits only, at most 10');
+    expect(tester.widget<TextField>(mobile).controller!.text, '9876543210', reason: 'digits only, at most 10');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(server.calls, ['requestCode ${ServerSession.defaultUrl} +919876543210']);
 
-    expect(find.text('Enter the code'), findsOneWidget);
+    expect(find.text('Verify your mobile number'), findsOneWidget);
     expect(find.textContaining('We sent a 6-digit code to +91 98765 43210.', findRichText: true), findsOneWidget);
-    expect(find.text('Resend code in 0:30'), findsOneWidget);
+    expect(find.text('Resend code in 00:30'), findsOneWidget);
     expect(find.text('Server'), findsNothing);
 
     // A full code is checked as soon as it's in, e.g. when iOS fills it from the SMS.
@@ -103,7 +106,7 @@ void main() {
     expect(switches, isEmpty);
 
     await tester.enterText(code, '12345');
-    await tester.tap(button('Verify and continue'));
+    await tester.tap(button('Verify & Continue'));
     await tester.pump();
     expect(find.text('Enter the 6-digit code from the SMS.'), findsOneWidget);
 
@@ -125,24 +128,24 @@ void main() {
     await tester.enterText(code, '11');
     await tester.pump(const Duration(seconds: 30));
     expect(find.text('Didn\'t get it?'), findsOneWidget);
-    await tester.tap(find.text('Resend'));
+    await tester.tap(find.text('Resend OTP'));
     await tester.pump();
     expect(server.calls.where((c) => c.startsWith('requestCode')), hasLength(2));
     expect(tester.widget<TextField>(code).controller!.text, isEmpty, reason: 'a new code clears the old one');
-    expect(find.text('Resend code in 0:30'), findsOneWidget);
-    await tester.tap(find.text('Resend'));
+    expect(find.text('Resend code in 00:30'), findsOneWidget);
+    await tester.tap(find.text('Resend OTP'));
     await tester.pump();
     expect(server.calls.where((c) => c.startsWith('requestCode')), hasLength(2), reason: 'Resend waits for the countdown');
 
-    await tester.tap(find.text('Change number'));
+    await tester.tap(find.text('Change'));
     await tester.pump();
-    expect(find.text('Welcome back'), findsOneWidget);
-    expect(tester.widget<TextFormField>(mobile).controller!.text, '9876543210', reason: 'kept to fix a typo');
+    expect(find.text('Welcome to Srisarni Stocks'), findsOneWidget);
+    expect(tester.widget<TextField>(mobile).controller!.text, '9876543210', reason: 'kept to fix a typo');
 
     await sendCode(tester);
-    await tester.tap(find.text('← Back'));
+    await tester.tap(find.byTooltip('Back to login'));
     await tester.pump();
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('Welcome to Srisarni Stocks'), findsOneWidget);
   });
 
   testWidgets('shows a spinner and blocks a second tap while the code is on its way', (tester) async {
@@ -154,18 +157,18 @@ void main() {
 
     server.hold!.complete();
     await tester.pump();
-    expect(find.text('Enter the code'), findsOneWidget);
+    expect(find.text('Verify your mobile number'), findsOneWidget);
   });
 
   testWidgets('closes the keyboard when tapping outside the field', (tester) async {
     await pump(tester);
     await tester.tap(mobile);
     await tester.pump();
-    expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<TextFormField>(), isNotNull);
+    expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<TextField>(), isNotNull);
 
-    await tester.tapAt(const Offset(400, 40));
+    await tester.tapAt(const Offset(200, 40));
     await tester.pump();
-    expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<TextFormField>(), isNull);
+    expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<TextField>(), isNull);
   });
 
   testWidgets('shows each typed digit in its own box', (tester) async {
@@ -178,13 +181,24 @@ void main() {
     expect(server.calls.where((c) => c.startsWith('verifyCode')), isEmpty, reason: 'waits for all six digits');
   });
 
-  testWidgets('uses darker colours in dark mode', (tester) async {
-    tester.view.physicalSize = const Size(800, 1600);
+  testWidgets('keeps the Stitch light navy/white look even when the OS theme is dark', (tester) async {
+    tester.view.physicalSize = const Size(390, 884);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(theme: ThemeData(brightness: Brightness.dark), home: const LoginView()));
     await tester.pumpAndSettle();
-    expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor, const Color(0xFF0E1A18));
+    expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor, LoginStyle.light.hero);
+  });
+
+  testWidgets('wide layouts use the Stitch split pane with a brand rail', (tester) async {
+    await pump(tester, size: const Size(1280, 900));
+    expect(find.text('Secure OTP Sign In'), findsOneWidget);
+    expect(find.text('Curated F&O Options research ideas'), findsOneWidget);
+    expect(find.text('Connect your Upstox broker in 2 minutes'), findsOneWidget);
+    expect(find.text('NSE, NFO, and BSE coverage in IST'), findsOneWidget);
+    expect(find.text('Welcome to Srisarni Stocks'), findsOneWidget);
+    expect(find.text('Srisarni'), findsOneWidget);
+    expect(tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor, LoginStyle.light.page);
   });
 
   testWidgets('shows why a code could not be sent', (tester) async {
@@ -192,7 +206,7 @@ void main() {
     server.failWith = "This number isn't allowed to sign in. Ask the server owner to add it.";
     await sendCode(tester);
     expect(find.text("This number isn't allowed to sign in. Ask the server owner to add it."), findsOneWidget);
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('Welcome to Srisarni Stocks'), findsOneWidget);
   });
 
   testWidgets('explains that a number with no account cannot sign in, without asking for anything else', (tester) async {
@@ -202,11 +216,13 @@ void main() {
     expect(find.text(LoginViewModel.userNotFound), findsOneWidget);
     expect(LoginViewModel.userNotFound, startsWith('We couldn\'t find an account for this number.'));
     expect(find.textContaining('Invite'), findsNothing);
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('Welcome to Srisarni Stocks'), findsOneWidget);
   });
 
   testWidgets('sends the code through another server, and can go back to the default', (tester) async {
     await pump(tester);
+    await tester.ensureVisible(find.text('Server'));
+    await tester.pumpAndSettle();
     final address = find.widgetWithText(TextFormField, 'Server address');
     await tester.tap(find.text('Server'));
     await tester.pumpAndSettle();
@@ -233,7 +249,7 @@ void main() {
       ..registerFactory(() => SendSignUpCodeUseCase(server))
       ..registerFactory(() => SignUpUseCase(server, (s) async => switches.add(s?.phone)));
     await pump(tester);
-    expect(find.text('New to Srisarani Stocks? '), findsOneWidget);
+    expect(find.text('New to Srisarni Stocks? '), findsOneWidget);
     await tester.tap(find.text('Server'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextFormField, 'Server address'), 'http://localhost:8080');
