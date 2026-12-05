@@ -22,9 +22,17 @@ void main() {
 
   tearDown(() => sl.reset());
 
+  /// Phone-sized surface so home uses bottom tabs (wide surfaces use a rail).
+  void useMobileSurface(WidgetTester tester) {
+    tester.view.physicalSize = const Size(390, 884);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
+
   MaterialApp app(WidgetTester tester) => tester.widget<MaterialApp>(find.byType(MaterialApp));
 
   testWidgets('starts with the saved theme colour and, signed out, the login screen', (tester) async {
+    useMobileSurface(tester);
     await tester.pumpWidget(const NexoraApp());
     await tester.pump();
 
@@ -39,6 +47,7 @@ void main() {
   });
 
   testWidgets('a saved session opens home; a session the server rejects goes back to login', (tester) async {
+    useMobileSurface(tester);
     await sl.reset();
     FlutterSecureStorage.setMockInitialValues({
       'server_session_v3': '{"url":"https://srv.test","token":"old","refreshToken":"rt","phone":"+919876543210"}',
@@ -55,7 +64,7 @@ void main() {
     expect(find.byType(HomeView), findsOneWidget);
 
     accepted = false;
-    await tester.tap(find.text('Brokers'));
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Brokers')));
     await tester.runAsync(pumpEventQueue);
     await tester.pumpAndSettle();
     expect(find.byType(LoginView), findsOneWidget);
@@ -63,6 +72,7 @@ void main() {
   });
 
   testWidgets('signs in with the mobile number and the texted code, then shows the tabs', (tester) async {
+    useMobileSurface(tester);
     await sl.reset();
     final paths = <String>[];
     final client = MockClient((req) async {
@@ -93,6 +103,7 @@ void main() {
   });
 
   testWidgets('rebuilds the theme when the colour is changed in settings', (tester) async {
+    useMobileSurface(tester);
     await tester.pumpWidget(const NexoraApp());
     await tester.pump();
 
