@@ -66,6 +66,8 @@ void main() {
 
     final allIndices = find.text('All').first;
     final allSides = find.text('All').last;
+    expect(find.text('Signals'), findsOneWidget);
+    expect(find.text('Recommendations'), findsNothing);
     expect(find.text('Index'), findsOneWidget);
     expect(find.text('Option'), findsOneWidget);
     expect(chipSelected(tester, allIndices), isTrue);

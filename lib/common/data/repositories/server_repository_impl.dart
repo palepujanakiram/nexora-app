@@ -13,8 +13,12 @@ import '../datasources/local/secure_storage_datasource.dart';
 import '../datasources/remote/nexora_server_api.dart';
 
 class ServerRepositoryImpl implements ServerRepository {
-  ServerRepositoryImpl._(this._http, this._storage, this.clientId, ServerSession? initial)
-    : _cache = ReactiveCache(initial);
+  ServerRepositoryImpl._(
+    this._http,
+    this._storage,
+    this.clientId,
+    ServerSession? initial,
+  ) : _cache = ReactiveCache(initial);
 
   static const _key = 'server_session_v3';
 
@@ -44,9 +48,15 @@ class ServerRepositoryImpl implements ServerRepository {
             token: raw['token'] as String,
             refreshToken: raw['refreshToken'] as String,
             phone: raw['phone'] as String,
+            fullName: raw['fullName'] as String?,
           )
         : null;
-    return ServerRepositoryImpl._(http, storage, clientId ?? clientIdFor(kIsWeb, defaultTargetPlatform), session);
+    return ServerRepositoryImpl._(
+      http,
+      storage,
+      clientId ?? clientIdFor(kIsWeb, defaultTargetPlatform),
+      session,
+    );
   }
 
   /// Each platform's build is its own client on the server, with its own
@@ -61,7 +71,8 @@ class ServerRepositoryImpl implements ServerRepository {
   }
 
   /// Names this device in the server's session list.
-  static String get deviceName => 'NexoraApp on ${kIsWeb ? 'web' : defaultTargetPlatform.name}';
+  static String get deviceName =>
+      'NexoraApp on ${kIsWeb ? 'web' : defaultTargetPlatform.name}';
 
   @override
   ServerSession? get current => _cache.value;
@@ -77,8 +88,11 @@ class ServerRepositoryImpl implements ServerRepository {
   /// An API client for the signed-in server. It renews the access token when
   /// it expires; when the session can't be renewed, the session is forgotten,
   /// which signs the app out.
-  NexoraServerApi api(ServerSession session) =>
-      NexoraServerApi(_http, baseUrl: session.url, auth: _SessionAuth(this, session));
+  NexoraServerApi api(ServerSession session) => NexoraServerApi(
+    _http,
+    baseUrl: session.url,
+    auth: _SessionAuth(this, session),
+  );
 
   Future<String?>? _renewing;
 
@@ -86,7 +100,9 @@ class ServerRepositoryImpl implements ServerRepository {
   /// again makes the server end the whole session.
   Future<String?> _renew(ServerSession session, String rejected) {
     final now = current;
-    if (now == null || now.url != session.url || now.phone != session.phone) return Future.value(null);
+    if (now == null || now.url != session.url || now.phone != session.phone) {
+      return Future.value(null);
+    }
     if (now.token != rejected) return Future.value(now.token);
     return _renewing ??= _refresh(now).whenComplete(() => _renewing = null);
   }
@@ -94,10 +110,10 @@ class ServerRepositoryImpl implements ServerRepository {
   Future<String?> _refresh(ServerSession session) async {
     final Map<String, dynamic> json;
     try {
-      json = await NexoraServerApi(
-        _http,
-        baseUrl: session.url,
-      ).post('/auth/refresh', {'refreshToken': session.refreshToken, 'clientId': clientId});
+      json = await NexoraServerApi(_http, baseUrl: session.url).post(
+        '/auth/refresh',
+        {'refreshToken': session.refreshToken, 'clientId': clientId},
+      );
     } on ServerApiException catch (e) {
       // Unreachable: keep the session and let the request fail.
       if (e.statusCode == null || e.statusCode! >= 500) rethrow;
@@ -105,7 +121,12 @@ class ServerRepositoryImpl implements ServerRepository {
       await _forget();
       return null;
     }
-    return (await _save(session.url, json, phone: session.phone)).token;
+    return (await _save(
+      session.url,
+      json,
+      phone: session.phone,
+      keepName: true,
+    )).token;
   }
 
   Future<void> _forget() async {
@@ -117,37 +138,63 @@ class ServerRepositoryImpl implements ServerRepository {
   static const resendWait = Duration(seconds: 30);
 
   @override
-  Future<SignInCode> requestCode({required String url, required String phone}) =>
-      _requestCode(url, '/auth/otp/request', {'phone': phone.trim()});
+  Future<SignInCode> requestCode({
+    required String url,
+    required String phone,
+  }) => _requestCode(url, '/auth/otp/request', {'phone': phone.trim()});
 
   @override
-  Future<SignInCode> requestSignUpCode({required String url, required String phone, required SignUpDetails details}) =>
-      _requestCode(url, '/auth/signup/request', _signUpForm(phone, details));
+  Future<SignInCode> requestSignUpCode({
+    required String url,
+    required String phone,
+    required SignUpDetails details,
+  }) => _requestCode(url, '/auth/signup/request', _signUpForm(phone, details));
 
   /// The body both sign-up endpoints take, besides the code.
-  static Map<String, Object?> _signUpForm(String phone, SignUpDetails details) => {
-        'phone': phone.trim(),
-        'fullName': details.fullName.trim(),
-        'email': details.email.trim(),
-        'consents': {'terms': details.acceptsTerms, 'risk': details.acceptsRisk, 'dataUse': details.acceptsDataUse},
-      };
+  static Map<String, Object?> _signUpForm(
+    String phone,
+    SignUpDetails details,
+  ) => {
+    'phone': phone.trim(),
+    'fullName': details.fullName.trim(),
+    'email': details.email.trim(),
+    'consents': {
+      'terms': details.acceptsTerms,
+      'risk': details.acceptsRisk,
+      'dataUse': details.acceptsDataUse,
+    },
+  };
 
-  Future<SignInCode> _requestCode(String url, String path, Map<String, Object?> body) async {
+  Future<SignInCode> _requestCode(
+    String url,
+    String path,
+    Map<String, Object?> body,
+  ) async {
     final baseUrl = NexoraServerApi.normalizeUrl(url);
-    final json = await NexoraServerApi(_http, baseUrl: baseUrl).post(path, body);
+    final json = await NexoraServerApi(
+      _http,
+      baseUrl: baseUrl,
+    ).post(path, body);
     if (json['sent'] != true) {
-      throw ServerApiException('That address answered, but it isn\'t a nexora-backend server.');
+      throw ServerApiException(
+        'That address answered, but it isn\'t a nexora-backend server.',
+      );
     }
     return SignInCode(
       phone: body['phone'] as String,
-      expiresIn: Duration(seconds: (json['expiresInSeconds'] as num?)?.toInt() ?? 300),
+      expiresIn: Duration(
+        seconds: (json['expiresInSeconds'] as num?)?.toInt() ?? 300,
+      ),
       resendIn: resendWait,
     );
   }
 
   @override
-  Future<ServerSession> verifyCode({required String url, required String phone, required String code}) =>
-      _verify(url, '/auth/otp/verify', {'phone': phone, 'code': code.trim()});
+  Future<ServerSession> verifyCode({
+    required String url,
+    required String phone,
+    required String code,
+  }) => _verify(url, '/auth/otp/verify', {'phone': phone, 'code': code.trim()});
 
   @override
   Future<ServerSession> verifySignUp({
@@ -155,11 +202,17 @@ class ServerRepositoryImpl implements ServerRepository {
     required String phone,
     required SignUpDetails details,
     required String code,
-  }) =>
-      _verify(url, '/auth/signup/verify', {..._signUpForm(phone, details), 'code': code.trim()});
+  }) => _verify(url, '/auth/signup/verify', {
+    ..._signUpForm(phone, details),
+    'code': code.trim(),
+  });
 
   /// Sends a texted code with [body] and keeps the session the server answers with.
-  Future<ServerSession> _verify(String url, String path, Map<String, Object?> body) async {
+  Future<ServerSession> _verify(
+    String url,
+    String path,
+    Map<String, Object?> body,
+  ) async {
     final baseUrl = NexoraServerApi.normalizeUrl(url);
     final json = await NexoraServerApi(
       _http,
@@ -168,26 +221,53 @@ class ServerRepositoryImpl implements ServerRepository {
     final user = json['user'];
     final signedIn = user is Map ? user['phone'] : null;
     if (signedIn is! String) {
-      throw ServerApiException('That address answered, but it isn\'t a nexora-backend server.');
+      throw ServerApiException(
+        'That address answered, but it isn\'t a nexora-backend server.',
+      );
     }
-    final session = await _save(baseUrl, json, phone: signedIn);
+    final rawName = user['fullName'];
+    final fullName = rawName is String && rawName.trim().isNotEmpty
+        ? rawName.trim()
+        : null;
+    final session = await _save(
+      baseUrl,
+      json,
+      phone: signedIn,
+      fullName: fullName,
+    );
     _endedReason = null;
     return session;
   }
 
   /// Stores the session from a token reply (`{ accessToken, refreshToken }`).
-  Future<ServerSession> _save(String baseUrl, Map<String, dynamic> json, {required String phone}) async {
+  Future<ServerSession> _save(
+    String baseUrl,
+    Map<String, dynamic> json, {
+    required String phone,
+    String? fullName,
+    bool keepName = false,
+  }) async {
     final access = json['accessToken'];
     final refresh = json['refreshToken'];
     if (access is! String || refresh is! String) {
-      throw ServerApiException('That address answered, but it isn\'t a nexora-backend server.');
+      throw ServerApiException(
+        'That address answered, but it isn\'t a nexora-backend server.',
+      );
     }
-    final session = ServerSession(url: baseUrl, token: access, refreshToken: refresh, phone: phone);
+    final name = keepName ? _cache.value?.fullName : fullName;
+    final session = ServerSession(
+      url: baseUrl,
+      token: access,
+      refreshToken: refresh,
+      phone: phone,
+      fullName: name,
+    );
     await _storage.writeJson(_key, {
       'url': session.url,
       'token': session.token,
       'refreshToken': session.refreshToken,
       'phone': session.phone,
+      if (session.fullName != null) 'fullName': session.fullName,
     });
     _cache.value = session;
     return session;
@@ -204,6 +284,37 @@ class ServerRepositoryImpl implements ServerRepository {
     }
     _endedReason = null;
     await _forget();
+  }
+
+  @override
+  Future<void> refreshProfile() async {
+    final session = current;
+    if (session == null) return;
+    final Map<String, dynamic> json;
+    try {
+      json = await api(session).get('/me');
+    } on ServerApiException {
+      return;
+    }
+    final raw = json['fullName'];
+    final name = raw is String ? raw.trim() : '';
+    final fullName = name.isEmpty ? null : name;
+    if (fullName == session.fullName) return;
+    final updated = ServerSession(
+      url: session.url,
+      token: session.token,
+      refreshToken: session.refreshToken,
+      phone: session.phone,
+      fullName: fullName,
+    );
+    await _storage.writeJson(_key, {
+      'url': updated.url,
+      'token': updated.token,
+      'refreshToken': updated.refreshToken,
+      'phone': updated.phone,
+      if (updated.fullName != null) 'fullName': updated.fullName,
+    });
+    _cache.value = updated;
   }
 
   @override
@@ -225,7 +336,9 @@ class _SessionAuth implements ServerAuth {
   @override
   String get accessToken {
     final now = _repo.current;
-    return now != null && now.url == _session.url && now.phone == _session.phone ? now.token : _session.token;
+    return now != null && now.url == _session.url && now.phone == _session.phone
+        ? now.token
+        : _session.token;
   }
 
   @override

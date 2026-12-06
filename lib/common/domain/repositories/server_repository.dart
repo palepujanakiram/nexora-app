@@ -47,4 +47,8 @@ abstract interface class ServerRepository {
 
   /// The public IP the server's orders come from: the one to register with brokers.
   Future<String> serverIp();
+
+  /// Reads `GET /me` and stores the user's full name on the current session.
+  /// A failure leaves the name already stored.
+  Future<void> refreshProfile();
 }

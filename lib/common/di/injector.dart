@@ -16,6 +16,7 @@ import '../../screens/accounts/usecase/toggle_account_enabled_usecase.dart';
 import '../../screens/activity/usecase/clear_activity_usecase.dart';
 import '../../screens/activity/usecase/watch_activity_usecase.dart';
 import '../../screens/feed/usecase/load_signals_feed_usecase.dart';
+import '../../screens/recommendations/usecase/load_levels_usecase.dart';
 import '../../screens/login/usecase/get_sign_in_notice_usecase.dart';
 import '../../screens/login/usecase/send_code_usecase.dart';
 import '../../screens/login/usecase/sign_in_usecase.dart';
@@ -39,6 +40,7 @@ import '../data/repositories/server/server_account_repository.dart';
 import '../data/repositories/server/server_activity_repository.dart';
 import '../data/repositories/server/server_broker_repository.dart';
 import '../data/repositories/server/server_eps_signals_repository.dart';
+import '../data/repositories/server/server_levels_repository.dart';
 import '../data/repositories/server/server_signal_execution_repository.dart';
 import '../data/repositories/server_repository_impl.dart';
 import '../data/repositories/settings_repository_impl.dart';
@@ -46,6 +48,7 @@ import '../domain/repositories/account_repository.dart';
 import '../domain/repositories/activity_repository.dart';
 import '../domain/repositories/broker_repository.dart';
 import '../domain/repositories/eps_signals_repository.dart';
+import '../domain/repositories/levels_repository.dart';
 import '../domain/repositories/proxy_repository.dart';
 import '../domain/repositories/server_repository.dart';
 import '../domain/repositories/settings_repository.dart';
@@ -82,11 +85,11 @@ Future<void> configureDependencies({http.Client? httpClient}) async {
     ..registerSingleton<ServerRepository>(server)
     ..registerSingleton<ProxyRepository>(ProxyRepositoryImpl(client));
 
-  /// Accounts, broker logins, orders, activity and the signals feed live on
-  /// the server while signed in — the feed needs it, since that's the only
-  /// place the vendor's API key is allowed to live. Signed out, the
+  /// Accounts, broker logins, orders, activity and the levels page live on
+  /// the server while signed in — recommendations need it, since that's the
+  /// only place the vendor's API key is allowed to live. Signed out, the
   /// device-only repositories stand in for the rest; the login screen
-  /// doesn't use any of them, and the Feed tab isn't reachable signed out.
+  /// doesn't use any of them, and the Recommendations tab isn't reachable signed out.
   var wired = false;
   Future<void> switchDataSource(ServerSession? session) async {
     if (wired && identical(session, activeSession.value)) return;
@@ -98,23 +101,37 @@ Future<void> configureDependencies({http.Client? httpClient}) async {
       sl.unregisterIfRegistered<BrokerRepository>,
       sl.unregisterIfRegistered<SignalExecutionRepository>,
       sl.unregisterIfRegistered<EpsSignalsRepository>,
+      sl.unregisterIfRegistered<LevelsRepository>,
     ]) {
       await unregister();
     }
     if (session == null) {
       sl
-        ..registerSingleton<AccountRepository>(await AccountRepositoryImpl.load(secure))
+        ..registerSingleton<AccountRepository>(
+          await AccountRepositoryImpl.load(secure),
+        )
         ..registerSingleton<ActivityRepository>(ActivityRepositoryImpl(prefs))
-        ..registerSingleton<BrokerRepository>(BrokerRepositoryImpl(client, settings));
+        ..registerSingleton<BrokerRepository>(
+          BrokerRepositoryImpl(client, settings),
+        );
     } else {
       final api = server.api(session);
       final accounts = ServerAccountRepository(api, prefs);
       sl
         ..registerSingleton<AccountRepository>(accounts)
-        ..registerSingleton<ActivityRepository>(ServerActivityRepository(api, accounts, prefs))
-        ..registerSingleton<BrokerRepository>(ServerBrokerRepository(api, accounts))
-        ..registerSingleton<SignalExecutionRepository>(ServerSignalExecutionRepository(api, accounts))
-        ..registerSingleton<EpsSignalsRepository>(ServerEpsSignalsRepository(api));
+        ..registerSingleton<ActivityRepository>(
+          ServerActivityRepository(api, accounts, prefs),
+        )
+        ..registerSingleton<BrokerRepository>(
+          ServerBrokerRepository(api, accounts),
+        )
+        ..registerSingleton<SignalExecutionRepository>(
+          ServerSignalExecutionRepository(api, accounts),
+        )
+        ..registerSingleton<EpsSignalsRepository>(
+          ServerEpsSignalsRepository(api),
+        )
+        ..registerSingleton<LevelsRepository>(ServerLevelsRepository(api));
     }
     dataGeneration.value++;
   }
@@ -123,14 +140,27 @@ Future<void> configureDependencies({http.Client? httpClient}) async {
   sl.registerSingleton<SwitchDataSource>(switchDataSource);
   // The server ended the session (it couldn't be renewed, or was signed out elsewhere).
   server.watch().listen((s) {
-    if (s == null) unawaited(switchDataSource(null));
+    if (s == null) {
+      unawaited(switchDataSource(null));
+      return;
+    }
+    // A new name does not move accounts or orders; only the avatar reads it.
+    if (s.fullName != activeSession.value?.fullName) {
+      activeSession.value = s;
+    }
   });
+  if (server.current != null) unawaited(server.refreshProfile());
 
   // Shared use cases
   sl
     ..registerFactory(() => WatchAccountsUseCase(sl()))
     ..registerFactory(() => WatchSettingsUseCase(sl()))
-    ..registerFactory(() => SyncFromServerUseCase([sl<AccountRepository>(), sl<ActivityRepository>()]));
+    ..registerFactory(
+      () => SyncFromServerUseCase([
+        sl<AccountRepository>(),
+        sl<ActivityRepository>(),
+      ]),
+    );
 
   // Login screen
   sl
@@ -146,8 +176,17 @@ Future<void> configureDependencies({http.Client? httpClient}) async {
   // Signal screen
   sl
     ..registerFactory(() => ParseSignalUseCase(SignalParser()))
-    ..registerFactory(() => ExecuteSignalUseCase(sl(), sl(), sl(), sl(),
-        remote: sl.isRegistered<SignalExecutionRepository>() ? sl<SignalExecutionRepository>() : null));
+    ..registerFactory(
+      () => ExecuteSignalUseCase(
+        sl(),
+        sl(),
+        sl(),
+        sl(),
+        remote: sl.isRegistered<SignalExecutionRepository>()
+            ? sl<SignalExecutionRepository>()
+            : null,
+      ),
+    );
 
   // Accounts screen
   sl
@@ -168,8 +207,10 @@ Future<void> configureDependencies({http.Client? httpClient}) async {
     ..registerFactory(() => WatchActivityUseCase(sl()))
     ..registerFactory(() => ClearActivityUseCase(sl()));
 
-  // Feed screen
-  sl.registerFactory(() => LoadSignalsFeedUseCase(sl()));
+  // Recommendations (Elliott levels) and the EMA Pivot signals feed.
+  sl
+    ..registerFactory(() => LoadLevelsUseCase(sl()))
+    ..registerFactory(() => LoadSignalsFeedUseCase(sl()));
 
   // Settings screen
   sl

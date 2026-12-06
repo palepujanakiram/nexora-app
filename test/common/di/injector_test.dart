@@ -11,6 +11,7 @@ import 'package:nexora_app/common/data/repositories/server/server_account_reposi
 import 'package:nexora_app/common/data/repositories/server/server_activity_repository.dart';
 import 'package:nexora_app/common/data/repositories/server/server_broker_repository.dart';
 import 'package:nexora_app/common/data/repositories/server/server_eps_signals_repository.dart';
+import 'package:nexora_app/common/data/repositories/server/server_levels_repository.dart';
 import 'package:nexora_app/common/data/repositories/server/server_signal_execution_repository.dart';
 import 'package:nexora_app/common/data/repositories/server_repository_impl.dart';
 import 'package:nexora_app/common/di/injector.dart';
@@ -31,6 +32,7 @@ import 'package:nexora_app/common/domain/repositories/account_repository.dart';
 import 'package:nexora_app/common/domain/repositories/activity_repository.dart';
 import 'package:nexora_app/common/domain/repositories/broker_repository.dart';
 import 'package:nexora_app/common/domain/repositories/eps_signals_repository.dart';
+import 'package:nexora_app/common/domain/repositories/levels_repository.dart';
 import 'package:nexora_app/common/domain/repositories/proxy_repository.dart';
 import 'package:nexora_app/common/domain/repositories/settings_repository.dart';
 import 'package:nexora_app/common/domain/usecases/watch_accounts_usecase.dart';
@@ -43,6 +45,7 @@ import 'package:nexora_app/screens/accounts/usecase/set_access_token_usecase.dar
 import 'package:nexora_app/screens/accounts/usecase/toggle_account_enabled_usecase.dart';
 import 'package:nexora_app/screens/activity/usecase/clear_activity_usecase.dart';
 import 'package:nexora_app/screens/activity/usecase/watch_activity_usecase.dart';
+import 'package:nexora_app/screens/recommendations/usecase/load_levels_usecase.dart';
 import 'package:nexora_app/screens/feed/usecase/load_signals_feed_usecase.dart';
 import 'package:nexora_app/screens/settings/usecase/get_proxy_worker_script_usecase.dart';
 import 'package:nexora_app/screens/settings/usecase/test_proxy_usecase.dart';
@@ -56,7 +59,9 @@ void main() {
 
   setUp(() async {
     await sl.reset();
-    SharedPreferences.setMockInitialValues({'app_settings_v1': '{"themeColor":"indigo"}'});
+    SharedPreferences.setMockInitialValues({
+      'app_settings_v1': '{"themeColor":"indigo"}',
+    });
     FlutterSecureStorage.setMockInitialValues({
       'broker_accounts_v1':
           '[{"id":"a1","broker":"upstox","label":"Mine","apiKey":"k","apiSecret":"s"}]',
@@ -73,7 +78,10 @@ void main() {
     expect(sl<ActivityRepository>(), isA<ActivityRepositoryImpl>());
     expect(sl<BrokerRepository>(), isA<BrokerRepositoryImpl>());
     expect(sl<ProxyRepository>(), isA<ProxyRepositoryImpl>());
-    expect(identical(sl<SettingsRepository>(), sl<SettingsRepository>()), isTrue);
+    expect(
+      identical(sl<SettingsRepository>(), sl<SettingsRepository>()),
+      isTrue,
+    );
 
     expect(sl<SettingsRepository>().current.themeColor, ThemeColor.indigo);
     expect(sl<AccountRepository>().current.single.label, 'Mine');
@@ -111,7 +119,11 @@ void main() {
     ];
     for (final resolve in resolvers) {
       final a = resolve();
-      expect(identical(a, resolve()), isFalse, reason: '${a.runtimeType} is a factory');
+      expect(
+        identical(a, resolve()),
+        isFalse,
+        reason: '${a.runtimeType} is a factory',
+      );
     }
   });
 
@@ -121,10 +133,13 @@ void main() {
     expect(first.themeColor, ThemeColor.indigo);
   });
 
-  test('calling it twice without a reset fails (singletons are registered once)', () async {
-    await configureDependencies();
-    await expectLater(configureDependencies(), throwsA(anything));
-  });
+  test(
+    'calling it twice without a reset fails (singletons are registered once)',
+    () async {
+      await configureDependencies();
+      await expectLater(configureDependencies(), throwsA(anything));
+    },
+  );
 
   test('without a server, nothing is placed remotely', () async {
     await configureDependencies();
@@ -134,58 +149,96 @@ void main() {
     expect(sl.isRegistered<SignalExecutionRepository>(), isFalse);
     expect(sl<ExecuteSignalUseCase>().remote, isNull);
     expect(sl.isRegistered<EpsSignalsRepository>(), isFalse);
+    expect(sl.isRegistered<LevelsRepository>(), isFalse);
   });
 
-  test('a saved server session puts accounts, logins, orders and activity on the server', () async {
-    FlutterSecureStorage.setMockInitialValues({
-      'server_session_v3': '{"url":"https://srv.test","token":"tok","refreshToken":"rt","phone":"+919876543210"}',
-      'broker_accounts_v1': '[{"id":"a1","broker":"upstox","label":"Mine","apiKey":"k","apiSecret":"s"}]',
-    });
-    final client = MockClient((_) async => http.Response('{"accounts":[]}', 200));
-    final generation = dataGeneration.value;
-    await configureDependencies(httpClient: client);
+  test(
+    'a saved server session puts accounts, logins, orders and activity on the server',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({
+        'server_session_v3':
+            '{"url":"https://srv.test","token":"tok","refreshToken":"rt","phone":"+919876543210"}',
+        'broker_accounts_v1':
+            '[{"id":"a1","broker":"upstox","label":"Mine","apiKey":"k","apiSecret":"s"}]',
+      });
+      final client = MockClient(
+        (_) async => http.Response('{"accounts":[]}', 200),
+      );
+      final generation = dataGeneration.value;
+      await configureDependencies(httpClient: client);
 
-    expect(sl<ServerRepository>().current?.phone, '+919876543210');
-    expect(activeSession.value, same(sl<ServerRepository>().current));
-    expect(sl<AccountRepository>(), isA<ServerAccountRepository>());
-    expect(sl<ActivityRepository>(), isA<ServerActivityRepository>());
-    expect(sl<BrokerRepository>(), isA<ServerBrokerRepository>());
-    expect(sl<SignalExecutionRepository>(), isA<ServerSignalExecutionRepository>());
-    expect(sl<ExecuteSignalUseCase>().remote, isNotNull);
-    expect(sl<EpsSignalsRepository>(), isA<ServerEpsSignalsRepository>());
-    expect(identical(sl<LoadSignalsFeedUseCase>(), sl<LoadSignalsFeedUseCase>()), isFalse, reason: 'a factory');
-    expect(dataGeneration.value, generation + 1);
+      expect(sl<ServerRepository>().current?.phone, '+919876543210');
+      expect(activeSession.value, same(sl<ServerRepository>().current));
+      expect(sl<AccountRepository>(), isA<ServerAccountRepository>());
+      expect(sl<ActivityRepository>(), isA<ServerActivityRepository>());
+      expect(sl<BrokerRepository>(), isA<ServerBrokerRepository>());
+      expect(
+        sl<SignalExecutionRepository>(),
+        isA<ServerSignalExecutionRepository>(),
+      );
+      expect(sl<ExecuteSignalUseCase>().remote, isNotNull);
+      expect(sl<EpsSignalsRepository>(), isA<ServerEpsSignalsRepository>());
+      expect(sl<LevelsRepository>(), isA<ServerLevelsRepository>());
+      expect(
+        identical(sl<LoadSignalsFeedUseCase>(), sl<LoadSignalsFeedUseCase>()),
+        isFalse,
+        reason: 'a factory',
+      );
+      expect(
+        identical(sl<LoadLevelsUseCase>(), sl<LoadLevelsUseCase>()),
+        isFalse,
+        reason: 'a factory',
+      );
+      expect(dataGeneration.value, generation + 1);
 
-    // Leaving the server brings back what's stored on this device.
-    await sl<SwitchDataSource>()(null);
-    expect(sl<AccountRepository>(), isA<AccountRepositoryImpl>());
-    expect(sl<AccountRepository>().current.single.label, 'Mine');
-    expect(sl.isRegistered<SignalExecutionRepository>(), isFalse);
-    expect(sl.isRegistered<EpsSignalsRepository>(), isFalse);
-    expect(dataGeneration.value, generation + 2);
-    expect(activeSession.value, isNull);
+      // Leaving the server brings back what's stored on this device.
+      await sl<SwitchDataSource>()(null);
+      expect(sl<AccountRepository>(), isA<AccountRepositoryImpl>());
+      expect(sl<AccountRepository>().current.single.label, 'Mine');
+      expect(sl.isRegistered<SignalExecutionRepository>(), isFalse);
+      expect(sl.isRegistered<EpsSignalsRepository>(), isFalse);
+      expect(sl.isRegistered<LevelsRepository>(), isFalse);
+      expect(dataGeneration.value, generation + 2);
+      expect(activeSession.value, isNull);
 
-    // Switching to the session already wired changes nothing.
-    await sl<SwitchDataSource>()(null);
-    expect(dataGeneration.value, generation + 2);
+      // Switching to the session already wired changes nothing.
+      await sl<SwitchDataSource>()(null);
+      expect(dataGeneration.value, generation + 2);
 
-    await sl<SwitchDataSource>()(const ServerSession(url: 'https://srv.test', token: 't', phone: '+919876543210'));
-    expect(sl<AccountRepository>(), isA<ServerAccountRepository>());
-  });
+      await sl<SwitchDataSource>()(
+        const ServerSession(
+          url: 'https://srv.test',
+          token: 't',
+          phone: '+919876543210',
+        ),
+      );
+      expect(sl<AccountRepository>(), isA<ServerAccountRepository>());
+    },
+  );
 
   test('when the server rejects the token, the app is signed out', () async {
     FlutterSecureStorage.setMockInitialValues({
-      'server_session_v3': '{"url":"https://srv.test","token":"tok","refreshToken":"rt","phone":"+919876543210"}',
+      'server_session_v3':
+          '{"url":"https://srv.test","token":"tok","refreshToken":"rt","phone":"+919876543210"}',
     });
-    final client = MockClient((_) async => http.Response('{"error":{"code":"unauthorized","message":"x"}}', 401));
+    final client = MockClient(
+      (_) async =>
+          http.Response('{"error":{"code":"unauthorized","message":"x"}}', 401),
+    );
     await configureDependencies(httpClient: client);
     expect(activeSession.value, isNotNull);
 
-    await expectLater((sl<AccountRepository>() as ServerAccountRepository).refresh(), throwsA(anything));
+    await expectLater(
+      (sl<AccountRepository>() as ServerAccountRepository).refresh(),
+      throwsA(anything),
+    );
     await pumpEventQueue();
     expect(sl<ServerRepository>().current, isNull);
     expect(activeSession.value, isNull);
     expect(sl<AccountRepository>(), isA<AccountRepositoryImpl>());
-    expect(sl<ServerRepository>().endedReason, 'Your session ended. Sign in again.');
+    expect(
+      sl<ServerRepository>().endedReason,
+      'Your session ended. Sign in again.',
+    );
   });
 }

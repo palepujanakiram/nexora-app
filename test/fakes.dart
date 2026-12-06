@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:nexora_app/common/domain/entities/app_settings.dart';
 import 'package:nexora_app/common/domain/entities/broker_account.dart';
 import 'package:nexora_app/common/domain/entities/eps_signal.dart';
+import 'package:nexora_app/common/domain/entities/levels_page.dart';
 import 'package:nexora_app/common/domain/entities/execution_result.dart';
 import 'package:nexora_app/common/domain/entities/server_session.dart';
 import 'package:nexora_app/common/domain/entities/sign_in_code.dart';
@@ -13,6 +14,7 @@ import 'package:nexora_app/common/domain/repositories/account_repository.dart';
 import 'package:nexora_app/common/domain/repositories/activity_repository.dart';
 import 'package:nexora_app/common/domain/repositories/broker_repository.dart';
 import 'package:nexora_app/common/domain/repositories/eps_signals_repository.dart';
+import 'package:nexora_app/common/domain/repositories/levels_repository.dart';
 import 'package:nexora_app/common/domain/repositories/server_repository.dart';
 import 'package:nexora_app/common/domain/repositories/settings_repository.dart';
 import 'package:nexora_app/common/error/exceptions.dart';
@@ -199,6 +201,29 @@ class FakeServerRepository implements ServerRepository {
   Future<String> serverIp() async {
     if (failWith != null) throw ServerApiException(failWith!);
     return '203.0.113.7';
+  }
+
+  @override
+  Future<void> refreshProfile() async {}
+}
+
+class FakeLevelsRepository implements LevelsRepository {
+  /// What [fetch] returns; thrown instead when set to an [Object] that isn't a [LevelsPage].
+  Object toReturn = const LevelsPage();
+  var calls = 0;
+  LevelsQuery? lastQuery;
+
+  /// When set, each call waits for it, to show what the app does meanwhile.
+  Completer<void>? hold;
+
+  @override
+  Future<LevelsPage> fetch([LevelsQuery query = const LevelsQuery()]) async {
+    calls++;
+    lastQuery = query;
+    await hold?.future;
+    final result = toReturn;
+    if (result is LevelsPage) return result;
+    throw result;
   }
 }
 

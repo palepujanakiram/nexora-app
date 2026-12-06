@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../common/di/injector.dart';
 import '../../../common/domain/entities/app_settings.dart';
+import '../../../common/presentation/platform/platform_widgets.dart';
 import '../../activity/view/activity_view.dart';
 import '../model/settings_state.dart';
 import '../viewmodel/server_viewmodel.dart';
@@ -13,6 +14,15 @@ import 'widgets/proxy_test_row.dart';
 import 'widgets/server_section.dart';
 import 'widgets/theme_color_picker.dart';
 
+/// Profile, pushed from the Home top bar.
+class ProfilePage extends StatelessWidget {
+  const ProfilePage({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const PlatformPage(title: 'Profile', body: SettingsView());
+}
+
 class SettingsView extends StatelessWidget {
   const SettingsView({super.key, this.isWeb = kIsWeb});
 
@@ -21,12 +31,14 @@ class SettingsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MultiProvider(
-        providers: [
-          ChangeNotifierProvider(create: (_) => SettingsViewModel(sl(), sl(), sl(), sl(), isWeb: isWeb)),
-          ChangeNotifierProvider(create: (_) => ServerViewModel(sl(), sl(), sl())),
-        ],
-        child: const _SettingsBody(),
-      );
+    providers: [
+      ChangeNotifierProvider(
+        create: (_) => SettingsViewModel(sl(), sl(), sl(), sl(), isWeb: isWeb),
+      ),
+      ChangeNotifierProvider(create: (_) => ServerViewModel(sl(), sl(), sl())),
+    ],
+    child: const _SettingsBody(),
+  );
 }
 
 class _SettingsBody extends StatefulWidget {
@@ -74,7 +86,9 @@ class _SettingsBodyState extends State<_SettingsBody> {
     final state = vm.state;
     final s = state.settings;
     final theme = Theme.of(context);
-    final connected = context.select<ServerViewModel, bool>((s) => s.state.connected);
+    final connected = context.select<ServerViewModel, bool>(
+      (s) => s.state.connected,
+    );
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -88,17 +102,25 @@ class _SettingsBodyState extends State<_SettingsBody> {
           title: const Text('Activity'),
           subtitle: const Text('Orders placed from recommendations'),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ActivityView())),
+          onTap: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const ActivityView())),
         ),
         const Divider(height: 40),
         Text('Theme colour', style: theme.textTheme.titleSmall),
         const SizedBox(height: 12),
         ThemeColorPicker(selected: s.themeColor, onSelected: vm.setThemeColor),
         const Divider(height: 40),
-        Text('Limit price within the entry range', style: theme.textTheme.titleSmall),
+        Text(
+          'Limit price within the entry range',
+          style: theme.textTheme.titleSmall,
+        ),
         const SizedBox(height: 8),
         SegmentedButton<EntryPriceMode>(
-          segments: [for (final m in EntryPriceMode.values) ButtonSegment(value: m, label: Text(m.label))],
+          segments: [
+            for (final m in EntryPriceMode.values)
+              ButtonSegment(value: m, label: Text(m.label)),
+          ],
           selected: {s.entryPriceMode},
           onSelectionChanged: (v) => vm.setEntryPriceMode(v.first),
         ),
@@ -106,8 +128,10 @@ class _SettingsBodyState extends State<_SettingsBody> {
         Text('Exit orders', style: theme.textTheme.titleSmall),
         if (connected) ...[
           const SizedBox(height: 8),
-          Text('The server places the entry order only. Set the stop loss and target in the broker\'s app.',
-              style: theme.textTheme.bodySmall),
+          Text(
+            'The server places the entry order only. Set the stop loss and target in the broker\'s app.',
+            style: theme.textTheme.bodySmall,
+          ),
         ] else
           ..._exitSection(vm, state, theme),
         // A connected server reaches the brokers itself; the proxy isn't used.
@@ -117,36 +141,52 @@ class _SettingsBodyState extends State<_SettingsBody> {
   }
 
   /// Stop loss and target orders (GTT), placed only when working without a server.
-  List<Widget> _exitSection(SettingsViewModel vm, SettingsState state, ThemeData theme) {
+  List<Widget> _exitSection(
+    SettingsViewModel vm,
+    SettingsState state,
+    ThemeData theme,
+  ) {
     final s = state.settings;
     return [
-        RadioGroup<ExitMode>(
-          groupValue: s.exitMode,
-          onChanged: (v) => vm.setExitMode(v!),
-          child: Column(
-            children: [
-              for (final m in ExitMode.values)
-                RadioListTile<ExitMode>(contentPadding: EdgeInsets.zero, value: m, title: Text(m.label)),
-            ],
-          ),
+      RadioGroup<ExitMode>(
+        groupValue: s.exitMode,
+        onChanged: (v) => vm.setExitMode(v!),
+        child: Column(
+          children: [
+            for (final m in ExitMode.values)
+              RadioListTile<ExitMode>(
+                contentPadding: EdgeInsets.zero,
+                value: m,
+                title: Text(m.label),
+              ),
+          ],
         ),
-        if (state.showTargetPicker) ...[
-          Text('Target used for the GTT exit', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          SegmentedButton<int>(
-            segments: [
-              for (final i in SettingsState.targetChoices) ButtonSegment(value: i, label: Text('TGT${i + 1}')),
-            ],
-            selected: {s.targetIndex},
-            onSelectionChanged: (v) => vm.setTargetIndex(v.first),
-          ),
-          const SizedBox(height: 4),
-          Text('Falls back to the last target if the signal has fewer.', style: theme.textTheme.bodySmall),
-        ],
+      ),
+      if (state.showTargetPicker) ...[
+        Text('Target used for the GTT exit', style: theme.textTheme.titleSmall),
+        const SizedBox(height: 8),
+        SegmentedButton<int>(
+          segments: [
+            for (final i in SettingsState.targetChoices)
+              ButtonSegment(value: i, label: Text('TGT${i + 1}')),
+          ],
+          selected: {s.targetIndex},
+          onSelectionChanged: (v) => vm.setTargetIndex(v.first),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Falls back to the last target if the signal has fewer.',
+          style: theme.textTheme.bodySmall,
+        ),
+      ],
     ];
   }
 
-  List<Widget> _proxySection(SettingsViewModel vm, SettingsState state, ThemeData theme) {
+  List<Widget> _proxySection(
+    SettingsViewModel vm,
+    SettingsState state,
+    ThemeData theme,
+  ) {
     final s = state.settings;
     return [
       const SizedBox(height: 24),
@@ -169,7 +209,10 @@ class _SettingsBodyState extends State<_SettingsBody> {
         const SizedBox(height: 12),
         ProxyTestRow(state: state, onTest: () => vm.testProxy(_proxy.text)),
         const SizedBox(height: 16),
-        CorsProxyHelp(loadWorkerScript: vm.workerScript, initiallyExpanded: s.corsProxy.isEmpty),
+        CorsProxyHelp(
+          loadWorkerScript: vm.workerScript,
+          initiallyExpanded: s.corsProxy.isEmpty,
+        ),
       ],
     ];
   }
