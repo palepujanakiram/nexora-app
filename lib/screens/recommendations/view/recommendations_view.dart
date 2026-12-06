@@ -3,15 +3,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../common/di/injector.dart';
+import '../../../common/domain/entities/execution_result.dart';
 import '../../../common/domain/entities/levels_page.dart';
 import '../../../common/domain/entities/server_session.dart';
+import '../../../common/domain/entities/trade_signal.dart';
+import '../../../common/domain/usecases/watch_accounts_usecase.dart';
+import '../../../common/error/exceptions.dart';
 import '../../../common/presentation/platform/platform_widgets.dart';
+import '../../../common/presentation/widgets/execution_result_card.dart';
 import '../../../common/presentation/widgets/info_banner.dart';
 import '../../activity/view/activity_view.dart';
 import '../../settings/view/settings_view.dart';
 import '../model/market_status.dart';
+import '../model/recommendation_order.dart';
 import '../model/recommendations_state.dart';
 import '../usecase/load_levels_usecase.dart';
+import '../usecase/place_recommendation_order_usecase.dart';
 import '../viewmodel/recommendations_viewmodel.dart';
 import 'recommendation_style.dart';
 import 'widgets/level_card.dart';
@@ -27,7 +34,11 @@ class RecommendationsView extends StatelessWidget {
     // only once something reads it — lazy creation left a provider never
     // materialized if torn down before a first read, which crashed on dispose.
     lazy: false,
-    create: (_) => RecommendationsViewModel(sl<LoadLevelsUseCase>()),
+    create: (_) => RecommendationsViewModel(
+      sl<LoadLevelsUseCase>(),
+      sl<PlaceRecommendationOrderUseCase>(),
+      sl<WatchAccountsUseCase>(),
+    ),
     child: const _Body(),
   );
 }
@@ -59,7 +70,7 @@ class _Body extends StatelessWidget {
             child: PlatformRefreshList(
               onRefresh: vm.refresh,
               itemCount: itemCount,
-              itemBuilder: (context, index) {
+              itemBuilder: (_, index) {
                 if (index == 0) {
                   return _Intro(
                     state: state,
@@ -78,9 +89,14 @@ class _Body extends StatelessWidget {
                         vm.selectSegment(RecommendationSegment.options),
                   );
                 }
+                final level = cards[index - 1];
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: LevelCard(level: cards[index - 1]),
+                  child: LevelCard(
+                    level: level,
+                    trading: state.orderingId == level.id,
+                    onTrade: () => _trade(context, vm, level),
+                  ),
                 );
               },
             ),
@@ -90,6 +106,117 @@ class _Body extends StatelessWidget {
     );
   }
 }
+
+/// Confirms, then sends the card's option through the server to Upstox.
+Future<void> _trade(
+  BuildContext context,
+  RecommendationsViewModel vm,
+  LevelReading level,
+) async {
+  if (!vm.startOrder(level.id)) return;
+  try {
+    final TradeSignal signal;
+    try {
+      signal = RecommendationOrder.from(level);
+    } on SignalParseException catch (e) {
+      if (context.mounted) await _notice(context, e.message);
+      return;
+    }
+    final accounts = vm.upstoxAccounts;
+    if (accounts.isEmpty) {
+      if (context.mounted) {
+        await _notice(
+          context,
+          'Turn on Use by default for an Upstox account on the Brokers tab. '
+          'Buy and Sell send the order through the server to that account.',
+        );
+      }
+      return;
+    }
+    final needsLogin = accounts
+        .where((a) => !a.paperMode && !a.hasValidToken)
+        .toList();
+    if (needsLogin.isNotEmpty) {
+      final names = needsLogin.map((a) => a.label).join(', ');
+      if (context.mounted) {
+        await _notice(
+          context,
+          'Log in to $names on the Brokers tab. Upstox sessions expire each '
+          'morning, and a live order needs today\'s login.',
+        );
+      }
+      return;
+    }
+    final live = accounts.where((a) => !a.paperMode).toList();
+    if (!context.mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(live.isEmpty ? 'Run paper trade?' : 'Place LIVE orders?'),
+        content: Text(
+          '${signal.side} ${signal.contractLabel}\n\n'
+          '${accounts.length} Upstox account(s): ${accounts.map((a) => a.label).join(', ')}'
+          '${live.isEmpty ? '' : '\n\n${live.length} account(s) will send real orders to Upstox.'}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: live.isEmpty
+                ? null
+                : FilledButton.styleFrom(
+                    backgroundColor: Theme.of(ctx).colorScheme.error,
+                  ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(live.isEmpty ? 'Run' : 'Place orders'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final List<ExecutionResult> results;
+    try {
+      results = await vm.place(level);
+    } catch (e) {
+      if (context.mounted) await _notice(context, '$e');
+      return;
+    }
+    vm.finishOrder();
+    if (context.mounted) await _results(context, results);
+  } finally {
+    vm.finishOrder();
+  }
+}
+
+Future<void> _notice(BuildContext context, String message) => showDialog<void>(
+  context: context,
+  builder: (ctx) => AlertDialog(
+    content: Text(message),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+    ],
+  ),
+);
+
+Future<void> _results(BuildContext context, List<ExecutionResult> results) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          children: [
+            Text('Results', style: Theme.of(ctx).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            for (final result in results) ExecutionResultCard(result: result),
+          ],
+        ),
+      ),
+    );
 
 class _AppHeader extends StatelessWidget {
   const _AppHeader({

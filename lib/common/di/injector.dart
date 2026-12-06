@@ -17,6 +17,7 @@ import '../../screens/activity/usecase/clear_activity_usecase.dart';
 import '../../screens/activity/usecase/watch_activity_usecase.dart';
 import '../../screens/feed/usecase/load_signals_feed_usecase.dart';
 import '../../screens/recommendations/usecase/load_levels_usecase.dart';
+import '../../screens/recommendations/usecase/place_recommendation_order_usecase.dart';
 import '../../screens/login/usecase/get_sign_in_notice_usecase.dart';
 import '../../screens/login/usecase/send_code_usecase.dart';
 import '../../screens/login/usecase/sign_in_usecase.dart';
@@ -210,6 +211,12 @@ Future<void> configureDependencies({http.Client? httpClient}) async {
   // Recommendations (Elliott levels) and the EMA Pivot signals feed.
   sl
     ..registerFactory(() => LoadLevelsUseCase(sl()))
+    ..registerFactory(
+      () => PlaceRecommendationOrderUseCase(
+        sl<ExecuteSignalUseCase>(),
+        sl<AccountRepository>(),
+      ),
+    )
     ..registerFactory(() => LoadSignalsFeedUseCase(sl()));
 
   // Settings screen

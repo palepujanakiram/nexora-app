@@ -47,6 +47,39 @@ void main() {
     expect(find.text('Sell'), findsNothing);
   });
 
+  testWidgets('Buy calls back, and a trade in progress does not', (
+    tester,
+  ) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [LevelCard(level: call(), onTrade: () => taps++)],
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('recommendation-trade-opt')));
+    expect(taps, 1);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [
+              LevelCard(level: call(), trading: true, onTrade: () => taps++),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Buy'), findsNothing);
+    await tester.tap(find.byKey(const Key('recommendation-trade-opt')));
+    expect(taps, 1);
+  });
+
   testWidgets('shows a sell and a reading with nothing priced', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

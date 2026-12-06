@@ -7,9 +7,20 @@ import '../recommendation_style.dart';
 /// One recommendation: when it was published, the contract, premium,
 /// stop / entry / target, and the Buy or Sell call.
 class LevelCard extends StatelessWidget {
-  const LevelCard({super.key, required this.level});
+  const LevelCard({
+    super.key,
+    required this.level,
+    this.onTrade,
+    this.trading = false,
+  });
 
   final LevelReading level;
+
+  /// Buy or Sell. Null leaves the pill as a label.
+  final VoidCallback? onTrade;
+
+  /// True while this card's order is being confirmed or sent.
+  final bool trading;
 
   static const _dash = '—';
 
@@ -130,7 +141,13 @@ class LevelCard extends StatelessWidget {
           ),
           if (showCall) ...[
             const SizedBox(height: 12),
-            _Call(idea: idea, style: style),
+            _Call(
+              idea: idea,
+              style: style,
+              onTrade: onTrade,
+              trading: trading,
+              levelId: level.id,
+            ),
           ],
         ],
       ),
@@ -174,10 +191,19 @@ class _Figure extends StatelessWidget {
 }
 
 class _Call extends StatelessWidget {
-  const _Call({required this.idea, required this.style});
+  const _Call({
+    required this.idea,
+    required this.style,
+    required this.onTrade,
+    required this.trading,
+    required this.levelId,
+  });
 
   final RecommendationIdea idea;
   final RecommendationStyle style;
+  final VoidCallback? onTrade;
+  final bool trading;
+  final String levelId;
 
   @override
   Widget build(BuildContext context) {
@@ -237,22 +263,66 @@ class _Call extends StatelessWidget {
           else
             const Spacer(),
           if (buy != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                color: buy ? style.positive : style.negative,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                buy ? 'Buy' : 'Sell',
-                style: TextStyle(
-                  color: style.onFill,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
-                ),
-              ),
+            _TradeButton(
+              label: buy ? 'Buy' : 'Sell',
+              color: buy ? style.positive : style.negative,
+              onFill: style.onFill,
+              onPressed: onTrade,
+              trading: trading,
+              levelId: levelId,
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _TradeButton extends StatelessWidget {
+  const _TradeButton({
+    required this.label,
+    required this.color,
+    required this.onFill,
+    required this.onPressed,
+    required this.trading,
+    required this.levelId,
+  });
+
+  final String label;
+  final Color color;
+  final Color onFill;
+  final VoidCallback? onPressed;
+  final bool trading;
+  final String levelId;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null && !trading;
+    return Material(
+      color: color,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        key: Key('recommendation-trade-$levelId'),
+        onTap: enabled ? onPressed : null,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: trading
+              ? SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: onFill,
+                  ),
+                )
+              : Text(
+                  label,
+                  style: TextStyle(
+                    color: onFill,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+        ),
       ),
     );
   }

@@ -25,6 +25,7 @@ class RecommendationsState {
     this.error,
     this.lastUpdated,
     this.segment = RecommendationSegment.all,
+    this.orderingId,
   });
 
   final bool loading;
@@ -34,6 +35,9 @@ class RecommendationsState {
   final String? error;
   final DateTime? lastUpdated;
   final RecommendationSegment segment;
+
+  /// The idea whose Buy or Sell is being confirmed or sent.
+  final String? orderingId;
 
   bool get comingSoon => segment.soon;
 
@@ -57,12 +61,15 @@ class RecommendationsState {
     String? error,
     DateTime? lastUpdated,
     bool clearError = false,
+    String? orderingId,
+    bool clearOrdering = false,
   }) => RecommendationsState(
     loading: loading ?? this.loading,
     page: page ?? this.page,
     error: clearError ? null : error ?? this.error,
     lastUpdated: lastUpdated ?? this.lastUpdated,
     segment: segment,
+    orderingId: clearOrdering ? null : orderingId ?? this.orderingId,
   );
 
   RecommendationsState withSegment(RecommendationSegment value) =>
@@ -72,6 +79,7 @@ class RecommendationsState {
         error: error,
         lastUpdated: lastUpdated,
         segment: value,
+        orderingId: orderingId,
       );
 }
 

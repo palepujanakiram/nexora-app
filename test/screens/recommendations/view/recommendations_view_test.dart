@@ -5,24 +5,56 @@ import 'package:cupertino_ui/cupertino_ui.dart'
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexora_app/common/di/injector.dart';
+import 'package:nexora_app/common/domain/entities/app_settings.dart';
+import 'package:nexora_app/common/domain/entities/broker_account.dart';
+import 'package:nexora_app/common/domain/entities/execution_result.dart';
 import 'package:nexora_app/common/domain/entities/levels_page.dart';
 import 'package:nexora_app/common/domain/entities/server_session.dart';
+import 'package:nexora_app/common/domain/entities/trade_signal.dart';
+import 'package:nexora_app/common/domain/repositories/signal_execution_repository.dart';
+import 'package:nexora_app/common/domain/usecases/watch_accounts_usecase.dart';
 import 'package:nexora_app/screens/recommendations/usecase/load_levels_usecase.dart';
+import 'package:nexora_app/screens/recommendations/usecase/place_recommendation_order_usecase.dart';
 import 'package:nexora_app/screens/recommendations/view/recommendations_view.dart';
 import 'package:nexora_app/screens/recommendations/view/widgets/level_card.dart';
+import 'package:nexora_app/screens/signal/usecase/execute_signal_usecase.dart';
 
 import '../../../fakes.dart';
 
 void main() {
   late FakeLevelsRepository repo;
+  late FakeAccountRepository accounts;
+  late _RecordingRemote remote;
 
   setUp(() async {
     await sl.reset();
     activeSession.value = null;
     addTearDown(() => activeSession.value = null);
     repo = FakeLevelsRepository();
-    sl.registerFactory(() => LoadLevelsUseCase(repo));
+    accounts = FakeAccountRepository();
+    remote = _RecordingRemote();
+    sl
+      ..registerFactory(() => LoadLevelsUseCase(repo))
+      ..registerFactory(() => WatchAccountsUseCase(accounts))
+      ..registerFactory(
+        () => PlaceRecommendationOrderUseCase(
+          ExecuteSignalUseCase(
+            FakeBrokerRepository(),
+            accounts,
+            FakeSettingsRepository(),
+            FakeActivityRepository(),
+            remote: remote,
+          ),
+          accounts,
+        ),
+      );
   });
+
+  /// The trade button's spinner keeps animating behind the dialog.
+  Future<void> _openSheet(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
 
   Future<void> pumpView(
     WidgetTester tester, {
@@ -280,4 +312,132 @@ void main() {
       const Color(0xFF071227),
     );
   });
+
+  LevelReading idea() => const LevelReading(
+    id: 'nifty',
+    symbol: 'NIFTY',
+    contract: 'NIFTY 24500 CE',
+    timeframe: '15m',
+    side: LevelSide.bull,
+    optionType: 'CE',
+    strike: 24500,
+    expiry: '2026-12-10',
+    premium: 142.5,
+    invalid: 128,
+    atm: true,
+    targets: [LevelTarget(name: '1.618', price: 180.5)],
+  );
+
+  testWidgets('Buy confirms, then the server places it on Upstox', (
+    tester,
+  ) async {
+    accounts = FakeAccountRepository([
+      testAccount(
+        id: 'u',
+        paper: true,
+      ).copyWith(broker: BrokerType.upstox, label: 'My Upstox'),
+    ]);
+    await sl.reset();
+    sl
+      ..registerFactory(() => LoadLevelsUseCase(repo))
+      ..registerFactory(() => WatchAccountsUseCase(accounts))
+      ..registerFactory(
+        () => PlaceRecommendationOrderUseCase(
+          ExecuteSignalUseCase(
+            FakeBrokerRepository(),
+            accounts,
+            FakeSettingsRepository(),
+            FakeActivityRepository(),
+            remote: remote,
+          ),
+          accounts,
+        ),
+      );
+    repo.toReturn = LevelsPage(levels: [idea()]);
+    await pumpView(tester);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Buy'));
+    await _openSheet(tester);
+    expect(find.text('Run paper trade?'), findsOneWidget);
+    expect(find.textContaining('BUY NIFTY'), findsOneWidget);
+    expect(find.textContaining('My Upstox'), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(remote.calls, 0);
+
+    await tester.tap(find.text('Buy'));
+    await _openSheet(tester);
+    await tester.tap(find.text('Run'));
+    await tester.pumpAndSettle();
+
+    expect(remote.calls, 1);
+    expect(remote.last!.side, 'BUY');
+    expect(remote.lastAccounts, {'u'});
+    expect(find.text('Results'), findsOneWidget);
+    expect(find.textContaining('My Upstox (paper)'), findsOneWidget);
+  });
+
+  testWidgets('Buy explains when the idea or the Upstox account cannot trade', (
+    tester,
+  ) async {
+    repo.toReturn = const LevelsPage(
+      levels: [
+        LevelReading(
+          id: 'bare',
+          symbol: 'NIFTY',
+          timeframe: '15m',
+          side: LevelSide.bull,
+          optionType: 'CE',
+          premium: 10,
+          atm: true,
+        ),
+      ],
+    );
+    await pumpView(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buy'));
+    await _openSheet(tester);
+    expect(find.textContaining('no strike'), findsOneWidget);
+    expect(remote.calls, 0);
+
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    repo.toReturn = LevelsPage(levels: [idea()]);
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buy'));
+    await _openSheet(tester);
+    expect(find.textContaining('Use by default'), findsOneWidget);
+    expect(remote.calls, 0);
+  });
+}
+
+class _RecordingRemote implements SignalExecutionRepository {
+  var calls = 0;
+  TradeSignal? last;
+  Set<String> lastAccounts = const {};
+
+  @override
+  Future<List<ExecutionResult>> execute(
+    TradeSignal signal,
+    Set<String> accountIds,
+    AppSettings settings,
+  ) async {
+    calls++;
+    last = signal;
+    lastAccounts = accountIds;
+    return [
+      ExecutionResult(
+        accountLabel: 'My Upstox',
+        broker: 'Upstox',
+        signalText: signal.raw,
+        paper: true,
+        time: DateTime.utc(2026),
+        accountId: accountIds.first,
+      ),
+    ];
+  }
 }

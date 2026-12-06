@@ -3,8 +3,12 @@ import 'package:cupertino_ui/cupertino_ui.dart'
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexora_app/common/di/injector.dart';
+import 'package:nexora_app/common/domain/entities/app_settings.dart';
+import 'package:nexora_app/common/domain/entities/execution_result.dart';
 import 'package:nexora_app/common/domain/entities/proxy_health.dart';
+import 'package:nexora_app/common/domain/entities/trade_signal.dart';
 import 'package:nexora_app/common/domain/repositories/proxy_repository.dart';
+import 'package:nexora_app/common/domain/repositories/signal_execution_repository.dart';
 import 'package:nexora_app/common/domain/usecases/watch_accounts_usecase.dart';
 import 'package:nexora_app/common/domain/usecases/watch_settings_usecase.dart';
 import 'package:nexora_app/screens/accounts/usecase/toggle_account_enabled_usecase.dart';
@@ -16,6 +20,8 @@ import 'package:nexora_app/screens/feed/usecase/load_signals_feed_usecase.dart';
 import 'package:nexora_app/screens/feed/view/feed_view.dart';
 import 'package:nexora_app/screens/feed/viewmodel/feed_viewmodel.dart';
 import 'package:nexora_app/screens/recommendations/usecase/load_levels_usecase.dart';
+import 'package:nexora_app/screens/recommendations/usecase/place_recommendation_order_usecase.dart';
+import 'package:nexora_app/screens/signal/usecase/execute_signal_usecase.dart';
 import 'package:nexora_app/screens/recommendations/view/recommendations_view.dart';
 import 'package:nexora_app/screens/home/model/home_tab.dart';
 import 'package:nexora_app/screens/home/view/home_view.dart';
@@ -67,6 +73,18 @@ void main() {
       ..reset()
       ..registerFactory(() => LoadSignalsFeedUseCase(signals))
       ..registerFactory(() => LoadLevelsUseCase(levels))
+      ..registerFactory(
+        () => PlaceRecommendationOrderUseCase(
+          ExecuteSignalUseCase(
+            FakeBrokerRepository(),
+            accounts,
+            settings,
+            activity,
+            remote: _QuietRemote(),
+          ),
+          accounts,
+        ),
+      )
       ..registerFactory(() => SyncFromServerUseCase([accounts, activity]))
       ..registerFactory(() => WatchServerUseCase(server))
       ..registerFactory(() => SignOutUseCase(server, noSwitch))
@@ -354,4 +372,13 @@ void main() {
     expect(find.byType(SettingsView), findsNothing);
     expect(find.byType(RecommendationsView), findsOneWidget);
   });
+}
+
+class _QuietRemote implements SignalExecutionRepository {
+  @override
+  Future<List<ExecutionResult>> execute(
+    TradeSignal signal,
+    Set<String> accountIds,
+    AppSettings settings,
+  ) async => const [];
 }
