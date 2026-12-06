@@ -51,7 +51,7 @@ void main() {
   });
 
   /// The trade button's spinner keeps animating behind the dialog.
-  Future<void> _openSheet(WidgetTester tester) async {
+  Future<void> pumpDialog(WidgetTester tester) async {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
   }
@@ -358,7 +358,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Buy'));
-    await _openSheet(tester);
+    await pumpDialog(tester);
     expect(find.text('Run paper trade?'), findsOneWidget);
     expect(find.textContaining('BUY NIFTY'), findsOneWidget);
     expect(find.textContaining('My Upstox'), findsOneWidget);
@@ -368,7 +368,7 @@ void main() {
     expect(remote.calls, 0);
 
     await tester.tap(find.text('Buy'));
-    await _openSheet(tester);
+    await pumpDialog(tester);
     await tester.tap(find.text('Run'));
     await tester.pumpAndSettle();
 
@@ -398,7 +398,7 @@ void main() {
     await pumpView(tester);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Buy'));
-    await _openSheet(tester);
+    await pumpDialog(tester);
     expect(find.textContaining('no strike'), findsOneWidget);
     expect(remote.calls, 0);
 
@@ -409,7 +409,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.refresh));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Buy'));
-    await _openSheet(tester);
+    await pumpDialog(tester);
     expect(find.textContaining('Use by default'), findsOneWidget);
     expect(remote.calls, 0);
   });
